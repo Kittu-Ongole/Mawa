@@ -43,7 +43,7 @@ export default function App() {
   const scrollRef = useRef<HTMLDivElement>(null);
 
   async function refreshLocalData() {
-    const [savedConversations, savedMemories] = await Promise.all([
+    const [savedConversations, savedMemories, savedDocuments] = await Promise.all([
       localMemory.listConversations(),
       localMemory.listMemories(),
       localMemory.listDocuments(),
