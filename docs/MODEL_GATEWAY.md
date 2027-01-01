@@ -1,19 +1,30 @@
 # MAWA Model Gateway
 
-**Milestone:** 0.2 foundation  
-**Status:** In progress — API boundary and validation are implemented; provider adapters are not yet implemented.
+**Milestone:** 0.3  
+**Status:** OpenAI-compatible adapter implemented; provider credentials and live deployment are not yet configured.
 
-## Contract
+## Supported adapter
 
-- `GET /api/models/status` reports whether a provider name and model name are configured.
-- `POST /api/chat` accepts 1–20 messages. Each message has a supported role and non-blank content up to 12,000 characters.
-- With no provider configuration, chat returns HTTP 503 with `model_provider_not_configured`.
-- With provider settings but no adapter, chat returns HTTP 501 with `provider_adapter_unavailable`. It never fabricates a model response.
+MAWA supports servers exposing the OpenAI-compatible Chat Completions API at `/chat/completions`.
 
-## Server configuration
+Required backend environment variables:
 
-Set `MAWA_MODEL_PROVIDER` and `MAWA_MODEL_NAME` in the backend deployment environment. Provider credentials must be stored as server-side secrets and must never be committed or exposed through `VITE_*` variables.
+- `MAWA_MODEL_PROVIDER=openai-compatible`
+- `MAWA_MODEL_NAME=<provider model identifier>`
+- `MAWA_MODEL_BASE_URL=https://<provider API base>/v1`
+- `MAWA_MODEL_API_KEY=<server-side secret>`
 
-## Next implementation
+The API base URL must use HTTPS. The API key is sent only from the backend in an Authorization header. Never put it in frontend `VITE_*` variables, source control, or chat messages.
 
-Add one provider adapter behind the gateway contract, with request timeouts, bounded output tokens, error normalization, and tests. Then add streaming responses and connect the frontend composer. Do not mark a provider as supported until integration tests pass.
+## API behavior
+
+- `GET /api/models/status` reports configured state without revealing credentials.
+- `POST /api/chat` accepts 1–20 validated messages.
+- Requests use a 30-second timeout, disable redirects, and cap output at 1,024 tokens.
+- Provider failures are normalized to HTTP 502; missing configuration returns HTTP 503.
+- Responses are bounded before being returned to the client.
+- Tests use a mocked HTTP transport; they do not call a paid or external model.
+
+## Not yet implemented
+
+Streaming/SSE, rate limiting, user authentication, per-user quotas, provider-specific adapters, and live-provider integration tests remain future work. A successful CI test is not proof that a live provider account or model is connected.
