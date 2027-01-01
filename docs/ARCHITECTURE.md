@@ -101,3 +101,19 @@ The first memory implementation uses browser IndexedDB on the current device and
 - Saved notes are not automatically injected into model prompts; explicit consent and retrieval controls are still future work.
 
 This is local browser persistence, not account sync or encrypted cloud storage. Anyone with access to the same unlocked browser profile may be able to access the data. Clearing browser site data can erase it. Do not store passwords, OTPs, payment details or highly sensitive information. Before multi-user/cloud memory, MAWA must implement authentication, per-user authorization, retention controls, export/deletion workflows and secure storage.
+
+
+## 9. Agent Engine foundation (v0.6)
+
+The first agent milestone is deliberately planning-only:
+
+- `POST /api/agents/plan` returns a validated, deterministic task outline.
+- Responses identify the planner as `deterministic_local`; they do not claim to be model-generated.
+- `GET /api/tools` exposes an explicit capability catalogue with permission labels and risk levels.
+- Every catalogue entry is non-executable in this milestone.
+- High-impact wording triggers an approval checkpoint in the plan, but approval does not enable execution.
+- The plan includes verification and honest reporting steps.
+- No arbitrary shell, operating-system, browser, repository-write or external-service execution is exposed.
+- Plans are not persisted server-side.
+
+Before any executor is introduced, MAWA needs authenticated user identity, per-tool authorization, short-lived action-bound approval records, strict input/output schemas, sandboxing, timeouts, audit logs, idempotency protections, and tests proving denied actions cannot run. Tool descriptions are capability proposals, not evidence that adapters are connected.
