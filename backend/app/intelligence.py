@@ -35,6 +35,12 @@ def get_intelligence_status() -> dict[str, object]:
                 "detail": "The client can search and preview user-selected browser-local notes; the API cannot read them and nothing is auto-injected.",
             },
             {
+                "id": "document_knowledge",
+                "name": "Document knowledge",
+                "status": "client_local_manual",
+                "detail": "TXT and Markdown documents can be imported, searched and previewed in the browser; no automatic model injection or server-side access.",
+            },
+            {
                 "id": "verification",
                 "name": "Result verification",
                 "status": "manual",
