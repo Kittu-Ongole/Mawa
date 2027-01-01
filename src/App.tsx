@@ -23,7 +23,10 @@ export default function App() {
   const [agentError, setAgentError] = useState("");
   const [messages, setMessages] = useState<LocalMessage[]>([]);
   const [conversations, setConversations] = useState<LocalConversation[]>([]);
-  const [memories, setMemories] = useState<LocalMemory[]>([]);\n  const [memorySearch, setMemorySearch] = useState("");\n  const [selectedMemoryIds, setSelectedMemoryIds] = useState<string[]>([]);\n  const [contextPreview, setContextPreview] = useState("");
+  const [memories, setMemories] = useState<LocalMemory[]>([]);
+  const [memorySearch, setMemorySearch] = useState("");
+  const [selectedMemoryIds, setSelectedMemoryIds] = useState<string[]>([]);
+  const [contextPreview, setContextPreview] = useState("");
   const [activeId, setActiveId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [memoryDraft, setMemoryDraft] = useState("");
@@ -69,7 +72,9 @@ export default function App() {
       item.title.toLowerCase().includes(term) ||
       item.messages.some((message) => message.content.toLowerCase().includes(term)),
     );
-  }, [conversations, search]);\n\n  const filteredMemories = useMemo(() => searchMemories(memories, memorySearch), [memories, memorySearch]);
+  }, [conversations, search]);
+
+  const filteredMemories = useMemo(() => searchMemories(memories, memorySearch), [memories, memorySearch]);
 
   function startNewChat() {
     if (busy) return;
@@ -175,6 +180,8 @@ export default function App() {
   async function removeMemory(id: string) {
     try {
       await localMemory.deleteMemory(id);
+      setSelectedMemoryIds((current) => current.filter((item) => item !== id));
+      setContextPreview("");
       await refreshLocalData();
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not delete memory.");
@@ -187,6 +194,8 @@ export default function App() {
       await localMemory.clearAll();
       setActiveId(null);
       setMessages([]);
+      setSelectedMemoryIds([]);
+      setContextPreview("");
       setNotice("All local conversations and memories were deleted.");
       await refreshLocalData();
     } catch (error) {
@@ -232,10 +241,13 @@ export default function App() {
         const { value, done } = await reader.read();
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
-        const events = buffer.split("\n\n");
+        const events = buffer.split("
+
+");
         buffer = events.pop() ?? "";
         for (const raw of events) {
-          const line = raw.split("\n").find((part) => part.startsWith("data:"));
+          const line = raw.split("
+").find((part) => part.startsWith("data:"));
           if (!line) continue;
           const payload = JSON.parse(line.slice(5).trim()) as { type: string; content?: string; message?: string };
           if (payload.type === "token" && payload.content) {
