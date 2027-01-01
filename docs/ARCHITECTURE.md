@@ -117,3 +117,19 @@ The first agent milestone is deliberately planning-only:
 - Plans are not persisted server-side.
 
 Before any executor is introduced, MAWA needs authenticated user identity, per-tool authorization, short-lived action-bound approval records, strict input/output schemas, sandboxing, timeouts, audit logs, idempotency protections, and tests proving denied actions cannot run. Tool descriptions are capability proposals, not evidence that adapters are connected.
+
+
+## 10. Agent Studio and Intelligence Core foundation (v0.7)
+
+The responsive Agent Studio UI provides a task-plan form, ordered plan steps, risk/approval indicators, registered-capability catalogue, and a capability-readiness panel.
+
+Backend additions:
+
+- `GET /api/intelligence/status` reports whether the model gateway is configured and lists capability maturity.
+- `POST /api/agents/plan` remains deterministic and planning-only.
+- `GET /api/tools` remains a non-executable catalogue.
+- The UI explicitly labels local planning versus provider-backed chat.
+- Memory auto-injection and automatic tool execution remain disabled.
+- Provider credentials are never returned by the status endpoint.
+
+The readiness endpoint reports configuration, not model quality or guaranteed reasoning ability. A configured provider makes model conversation available through the gateway; it does not prove that the selected model supports every future capability. Existing chat streaming, model status, and browser-local memory flows are retained.
