@@ -133,3 +133,18 @@ Backend additions:
 - Provider credentials are never returned by the status endpoint.
 
 The readiness endpoint reports configuration, not model quality or guaranteed reasoning ability. A configured provider makes model conversation available through the gateway; it does not prove that the selected model supports every future capability. Existing chat streaming, model status, and browser-local memory flows are retained.
+
+
+## 11. Knowledge Engine foundation (v0.8)
+
+The first knowledge milestone adds user-controlled retrieval over the existing browser-local memory store:
+
+- Saved notes can be searched locally without sending the query or notes to the backend.
+- Users explicitly select notes and build a reviewable context preview.
+- The preview is capped at 20 selected notes and 8,000 characters.
+- Preview content is not automatically attached to chat requests or sent to a model.
+- Existing IndexedDB schema and records are preserved; no destructive migration is required.
+- The API readiness report labels this capability `client_local_manual`: the backend cannot read browser IndexedDB.
+- Notes remain user-authored content. MAWA does not invent source citations or confidence scores for notes that have no source metadata.
+
+This is not yet document ingestion, semantic/vector search, cross-device sync, or automatic memory retrieval. Those require explicit source handling, supported file parsing, provenance fields, and user-controlled permissions.
