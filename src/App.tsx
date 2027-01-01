@@ -45,10 +45,12 @@ export default function App() {
   async function refreshLocalData() {
     const [savedConversations, savedMemories] = await Promise.all([
       localMemory.listConversations(),
-      localMemory.listMemories(),\n      localMemory.listDocuments(),
+      localMemory.listMemories(),
+      localMemory.listDocuments(),
     ]);
     setConversations(savedConversations);
-    setMemories(savedMemories);\n    setDocuments(savedDocuments);
+    setMemories(savedMemories);
+    setDocuments(savedDocuments);
     setStorageReady(true);
   }
 
@@ -80,7 +82,8 @@ export default function App() {
     );
   }, [conversations, search]);
 
-  const filteredMemories = useMemo(() => searchMemories(memories, memorySearch), [memories, memorySearch]);\n  const filteredDocuments = useMemo(() => searchDocuments(documents, documentSearch), [documents, documentSearch]);
+  const filteredMemories = useMemo(() => searchMemories(memories, memorySearch), [memories, memorySearch]);
+  const filteredDocuments = useMemo(() => searchDocuments(documents, documentSearch), [documents, documentSearch]);
 
   function startNewChat() {
     if (busy) return;
@@ -345,7 +348,8 @@ export default function App() {
       <aside className={`sidebar ${menuOpen ? "sidebar-open" : ""}`}>
         <div className="brand"><div className="brand-mark"><BrainCircuit size={22} /></div><div><strong>MAWA</strong><small>Intelligence workspace</small></div></div>
         <button className={`nav-item ${view === "assistant" ? "active" : ""}`} onClick={() => setView("assistant")}><MessageSquare size={17} /> Assistant</button>
-        <button className={`nav-item ${view === "documents" ? "active" : ""}`} onClick={() => { setView("documents"); setMenuOpen(false); }}><FileText size={17} /> Knowledge <span className="nav-count">{documents.length}</span></button>\n        <button className={`nav-item ${view === "memory" ? "active" : ""}`} onClick={() => { setView("memory"); setMenuOpen(false); }}><Database size={17} /> Memory <span className="nav-count">{memories.length}</span></button>
+        <button className={`nav-item ${view === "documents" ? "active" : ""}`} onClick={() => { setView("documents"); setMenuOpen(false); }}><FileText size={17} /> Knowledge <span className="nav-count">{documents.length}</span></button>
+        <button className={`nav-item ${view === "memory" ? "active" : ""}`} onClick={() => { setView("memory"); setMenuOpen(false); }}><Database size={17} /> Memory <span className="nav-count">{memories.length}</span></button>
         <button className={`nav-item ${view === "agents" ? "active" : ""}`} onClick={() => void openAgents()}><ClipboardList size={17} /> Agent Studio</button>
         <div className="nav-label">CONVERSATIONS</div>
         <label className="history-search"><Search size={14} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search history…" /></label>
