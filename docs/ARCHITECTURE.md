@@ -1,0 +1,90 @@
+# MAWA — Initial Architecture Blueprint
+
+**Status:** Proposed baseline. Technology choices remain provisional until a small prototype validates them.
+
+## 1. System layers
+
+1. **Experience layer** — responsive web/PWA interface, chat, voice, accessibility, workspace navigation.
+2. **Application API** — authentication-aware API, request validation, rate limits, and application services.
+3. **Model gateway** — provider adapters, model capability registry, routing, budgets, retries, and structured outputs.
+4. **Agent runtime** — task state machine, specialist agents, tool registry, execution limits, and human approval checkpoints.
+5. **Memory and knowledge** — user-approved preferences, conversation summaries, project memory, searchable documents, provenance, and retention controls.
+6. **Tool integration** — explicit adapters for APIs, MCP servers, repositories, files, calendars, and other authorized services.
+7. **World and simulation services** — separate interfaces for scientific data, mathematical computation, physics engines, GIS, and domain simulators. Simulations must state assumptions and uncertainty.
+8. **Verification and recovery** — automated tests, result checks, evidence capture, retries, compensating actions, and rollback where supported.
+9. **Security and governance** — identity, authorization, secrets management, sandboxing, audit events, privacy controls, and policy enforcement.
+10. **Observability and evaluation** — structured logs, traces, metrics, task-quality evaluations, cost tracking, and regression tests.
+
+## 2. Autonomy lifecycle
+
+Every delegated task should follow this lifecycle:
+
+`Receive → Clarify → Inspect → Plan → Approve (if required) → Execute → Observe → Verify → Recover or Complete → Report`
+
+The runtime must persist task state so interrupted work can resume safely. Tool calls must have explicit timeouts, budgets, permissions, and idempotency rules where possible.
+
+## 3. Agent design
+
+Specialist agents should be narrow, independently testable workers. Initial candidates:
+
+- Coordinator / planner
+- Research and source-verification agent
+- Coding and debugging agent
+- Data-analysis agent
+- Creative-production agent
+- Knowledge and memory agent
+- Quality and safety reviewer
+
+Agents do not receive unrestricted access by default. Tools are granted per task and per capability.
+
+## 4. Memory design
+
+Separate memory by purpose:
+
+- Working context: current task and short-lived state
+- Episodic: user-approved summaries of prior interactions
+- Semantic: structured facts with source and confidence
+- Procedural: tested workflows and tool instructions
+- Project: repository decisions, milestones, and artifacts
+
+Every stored item should support provenance, update, expiry or deletion, and access control. Do not store credentials in conversational memory.
+
+## 5. Proposed initial stack
+
+These are candidates, not locked decisions:
+
+- Frontend: React + TypeScript + Vite, responsive PWA
+- Backend: Python + FastAPI
+- Data: PostgreSQL; add vector search only when a concrete retrieval need is demonstrated
+- Authentication/storage: provider adapters; Supabase is a possible initial option
+- Background jobs: start with a simple queue abstraction; introduce a dedicated broker only when needed
+- Tests: Pytest for backend; Vitest and Playwright for frontend/integration
+- Deployment: portable containers and free-tier-compatible hosting where practical
+
+The first prototype should validate Android performance, cold-start time, memory usage, and network resilience before adding heavier dependencies.
+
+## 6. Non-functional requirements
+
+- Secure defaults and least-privilege access
+- Clear user consent for data access and external actions
+- No secrets in source control, logs, or client bundles
+- Reliable task state and safe retry behavior
+- Accessible, responsive interface
+- Graceful degradation on weak networks
+- Observable failures and actionable diagnostics
+- Reproducible builds and automated tests
+- Cost and quota awareness for external providers
+
+## 7. Capability maturity labels
+
+Use these labels consistently:
+
+- **Proposed** — documented idea, not implemented
+- **In progress** — active development
+- **Experimental** — prototype with known limitations
+- **Implemented** — code exists and basic tests pass
+- **Verified** — integration and acceptance tests pass
+- **Blocked** — dependency or access prevents progress
+- **Deprecated** — no longer recommended
+
+Never describe a proposed or experimental feature as production-ready.
