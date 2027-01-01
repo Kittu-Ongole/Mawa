@@ -1,0 +1,33 @@
+from fastapi.testclient import TestClient
+
+from backend.app.main import app
+
+client = TestClient(app)
+
+
+def test_intelligence_status_is_honest_without_provider(monkeypatch) -> None:
+    for key in ("MAWA_MODEL_PROVIDER", "MAWA_MODEL_NAME", "MAWA_MODEL_BASE_URL", "MAWA_MODEL_API_KEY"):
+        monkeypatch.delenv(key, raising=False)
+    response = client.get("/api/intelligence/status")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["mode"] == "local_foundation_only"
+    assert data["ready"] is False
+    assert data["safety"]["automatic_actions_enabled"] is False
+    assert data["safety"]["memory_auto_injection_enabled"] is False
+    assert next(item for item in data["capabilities"] if item["id"] == "task_planning")["status"] == "available"
+
+
+def test_intelligence_status_detects_configured_gateway(monkeypatch) -> None:
+    monkeypatch.setenv("MAWA_MODEL_PROVIDER", "openai-compatible")
+    monkeypatch.setenv("MAWA_MODEL_NAME", "test-model")
+    monkeypatch.setenv("MAWA_MODEL_BASE_URL", "https://api.example.test/v1")
+    monkeypatch.setenv("MAWA_MODEL_API_KEY", "test-secret")
+    response = client.get("/api/intelligence/status")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["mode"] == "provider_backed"
+    assert data["ready"] is True
+    assert data["provider"] == "openai-compatible"
+    assert data["model"] == "test-model"
+    assert data["safety"]["provider_secrets_exposed_to_client"] is False
