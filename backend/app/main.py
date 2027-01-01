@@ -11,7 +11,7 @@ from backend.app.model_gateway import ProviderError, stream_chat, get_gateway_st
 from backend.app.schemas import ChatRequest
 from backend.app.tool_registry import list_tools
 
-app = FastAPI(title="MAWA API", version="0.7.0", description="Multi-purpose AI With Attitude — core API")
+app = FastAPI(title="MAWA API", version="0.8.0", description="Multi-purpose AI With Attitude — core API")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
@@ -78,4 +78,4 @@ async def chat_stream(request: ChatRequest) -> StreamingResponse:
 
 @app.get("/")
 async def root() -> dict[str, str]:
-    return {"name": "MAWA API", "version": "0.7.0", "docs": "/docs"}
+    return {"name": "MAWA API", "version": "0.8.0", "docs": "/docs"}
