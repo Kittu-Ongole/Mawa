@@ -264,7 +264,7 @@ export default function App() {
 
           {notice && view === "memory" && <div className="chat-notice" role="status">{notice}</div>}
           <div className="bottom-note"><Wifi size={16} /><span>Mobile-first interface · Local history stays in this browser profile.</span><CircleHelp size={16} /></div>
-          <footer>MAWA · Multi-purpose AI With Attitude <span>Development build · v0.5.0</span></footer>
+          <footer>MAWA · Multi-purpose AI With Attitude <span>Development build · v0.6.0</span></footer>
         </div>
       </section>
     </main>
