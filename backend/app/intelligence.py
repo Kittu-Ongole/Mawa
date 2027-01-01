@@ -1,0 +1,49 @@
+"""Capability and readiness reporting for MAWA's intelligence layer."""
+from backend.app.model_gateway import get_gateway_status
+
+
+def get_intelligence_status() -> dict[str, object]:
+    gateway = get_gateway_status()
+    return {
+        "ready": gateway.configured,
+        "mode": "provider_backed" if gateway.configured else "local_foundation_only",
+        "provider": gateway.provider,
+        "model": gateway.model,
+        "capabilities": [
+            {
+                "id": "conversation",
+                "name": "Model conversation",
+                "status": "available" if gateway.configured else "needs_provider",
+                "detail": "Uses the configured model gateway; no provider is configured by default.",
+            },
+            {
+                "id": "task_planning",
+                "name": "Task planning",
+                "status": "available",
+                "detail": "Uses a transparent deterministic local planner, not an LLM.",
+            },
+            {
+                "id": "tool_execution",
+                "name": "Tool execution",
+                "status": "not_enabled",
+                "detail": "Tools are catalogued only. No agent tool is executable in this milestone.",
+            },
+            {
+                "id": "memory_retrieval",
+                "name": "Memory retrieval",
+                "status": "not_enabled",
+                "detail": "Browser-local memory is not automatically sent to the model.",
+            },
+            {
+                "id": "verification",
+                "name": "Result verification",
+                "status": "manual",
+                "detail": "Plans include verification steps; automatic evidence verification is future work.",
+            },
+        ],
+        "safety": {
+            "automatic_actions_enabled": False,
+            "memory_auto_injection_enabled": False,
+            "provider_secrets_exposed_to_client": False,
+        },
+    }
