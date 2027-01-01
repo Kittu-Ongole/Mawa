@@ -48,3 +48,39 @@ button{font:inherit}
 .spinner{width:14px;height:14px;border:2px solid #ffffff55;border-top-color:white;border-radius:50%;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media(max-width:760px){.chat-content{padding-top:34px}.chat-panel{min-height:480px}.messages{padding:17px 13px;max-height:55vh}.message-row{max-width:96%}.chat-panel-head{padding:14px}.composer{margin:0 9px 9px}.composer-footer{font-size:8px}}
+
+
+.nav-count{margin-left:auto;color:#9b91e6;background:#282443;border-radius:20px;padding:2px 7px;font-size:9px}
+.history-search{display:flex;align-items:center;gap:8px;margin:0 7px 10px;padding:9px 10px;border:1px solid #252e43;border-radius:8px;color:#74809a;background:#0d1422}
+.history-search input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:#dce3f5;font:10px "DM Sans",sans-serif}
+.history-search input::placeholder{color:#66718a}
+.history-list{display:flex;flex-direction:column;gap:3px;max-height:38vh;overflow:auto}
+.history-empty{padding:9px 11px;color:#697590;font-size:10px;line-height:1.6}
+.history-item{display:flex;align-items:center;gap:4px;border-radius:8px;padding:2px 4px 2px 10px}
+.history-item.selected{background:#1a2036}
+.history-item>button:first-child{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;border:0;background:transparent;color:#929db8;font:10px "DM Sans",sans-serif;padding:7px 0;cursor:pointer}
+.history-item.selected>button:first-child{color:#e5e4ff}
+.history-delete{border:0;background:transparent;color:#68738e;padding:5px;display:grid;place-items:center;opacity:.5;cursor:pointer}
+.history-item:hover .history-delete{opacity:1;color:#e6a0a0}
+.memory-panel{border:1px solid #29324b;border-radius:17px;background:linear-gradient(145deg,#11192a,#0d1422);padding:22px;box-shadow:0 22px 70px #0003}
+.memory-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:20px}
+.memory-heading h2{font:600 23px "Space Grotesk";margin:0;color:#f0efff}
+.memory-heading p{font-size:11px;color:#8d99b5;line-height:1.7;margin:7px 0 0}
+.local-label{display:flex;align-items:center;gap:6px;white-space:nowrap;color:#83d9b7;border:1px solid #285446;background:#142c29;border-radius:7px;padding:7px 9px;font-size:9px}
+.memory-form{display:flex;flex-direction:column;align-items:flex-end;gap:10px;border:1px solid #303a54;background:#0c1321;border-radius:12px;padding:12px}
+.memory-form textarea{width:100%;resize:vertical;min-height:65px;max-height:180px;border:0;outline:0;background:transparent;color:#eef1fb;font:12px/1.6 "DM Sans",sans-serif}
+.memory-form textarea::placeholder{color:#66728e}
+.memory-form .send-button{display:flex;align-items:center;gap:7px;width:auto;padding:0 12px;font-size:10px}
+.privacy-hint{font-size:10px;line-height:1.7;color:#c6a978;margin:12px 2px 19px}
+.memory-list{display:flex;flex-direction:column;gap:9px}
+.memory-empty{display:flex;flex-direction:column;align-items:center;gap:9px;padding:38px 12px;color:#7f8ba8;text-align:center}
+.memory-empty svg{color:#9d91ed}
+.memory-empty strong{font-size:13px;color:#dfe3f3}
+.memory-empty span{font-size:10px}
+.memory-item{border:1px solid #29344c;background:#151e30;border-radius:10px;padding:13px}
+.memory-item p{white-space:pre-wrap;overflow-wrap:anywhere;color:#dce3f5;font-size:11px;line-height:1.7;margin:0 0 10px}
+.memory-item>div{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.memory-item time{color:#697590;font-size:9px}
+.memory-item button{display:flex;align-items:center;gap:5px;border:0;background:transparent;color:#d99b9b;font-size:9px;cursor:pointer}
+.clear-data{display:flex;align-items:center;gap:7px;margin:19px 0 0 auto;border:1px solid #573a42;background:#2a1b25;color:#e4a5ac;border-radius:8px;padding:9px 11px;font-size:10px;cursor:pointer}
+@media(max-width:760px){.history-list{max-height:30vh}.memory-panel{padding:16px}.memory-heading{flex-direction:column}.local-label{white-space:normal}.clear-data{margin-left:0;width:100%;justify-content:center}}
