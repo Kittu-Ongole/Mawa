@@ -31,8 +31,8 @@ def get_intelligence_status() -> dict[str, object]:
             {
                 "id": "memory_retrieval",
                 "name": "Memory retrieval",
-                "status": "not_enabled",
-                "detail": "Browser-local memory is not automatically sent to the model.",
+                "status": "client_local_manual",
+                "detail": "The client can search and preview user-selected browser-local notes; the API cannot read them and nothing is auto-injected.",
             },
             {
                 "id": "verification",
