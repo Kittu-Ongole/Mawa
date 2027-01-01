@@ -1,11 +1,11 @@
 # MAWA Model Gateway
 
-**Milestone:** 0.3  
-**Status:** OpenAI-compatible adapter implemented; provider credentials and live deployment are not yet configured.
+**Milestone:** 0.4  
+**Status:** OpenAI-compatible adapter and SSE chat route implemented. Live deployment configuration remains the operator's responsibility.
 
 ## Supported adapter
 
-MAWA supports servers exposing the OpenAI-compatible Chat Completions API at `/chat/completions`.
+MAWA supports services exposing the OpenAI-compatible Chat Completions API at `/chat/completions`.
 
 Required backend environment variables:
 
@@ -14,17 +14,22 @@ Required backend environment variables:
 - `MAWA_MODEL_BASE_URL=https://<provider API base>/v1`
 - `MAWA_MODEL_API_KEY=<server-side secret>`
 
-The API base URL must use HTTPS. The API key is sent only from the backend in an Authorization header. Never put it in frontend `VITE_*` variables, source control, or chat messages.
+The base URL must use HTTPS. The API key is sent only by the backend. Never put it in frontend `VITE_*` variables, source control, or chat messages.
 
-## API behavior
+## Streaming API
 
-- `GET /api/models/status` reports configured state without revealing credentials.
-- `POST /api/chat` accepts 1–20 validated messages.
-- Requests use a 30-second timeout, disable redirects, and cap output at 1,024 tokens.
-- Provider failures are normalized to HTTP 502; missing configuration returns HTTP 503.
-- Responses are bounded before being returned to the client.
-- Tests use a mocked HTTP transport; they do not call a paid or external model.
+`POST /api/chat/stream` accepts the validated chat message list and responds as Server-Sent Events:
 
-## Not yet implemented
+- `{"type":"token","content":"..."}` for actual provider text deltas
+- `{"type":"done"}` when the provider completes
+- `{"type":"error","message":"..."}` for normalized provider failures
 
-Streaming/SSE, rate limiting, user authentication, per-user quotas, provider-specific adapters, and live-provider integration tests remain future work. A successful CI test is not proof that a live provider account or model is connected.
+The route returns HTTP 503 before starting the stream if no supported provider is configured. Provider requests use a 30-second timeout, disable redirects, and cap output at 16,000 characters / 1,024 requested tokens. The frontend uses fetch streaming and does not simulate model output.
+
+## Verification boundaries
+
+CI tests use a mocked HTTP transport. They verify SSE framing, streamed deltas, configuration checks and provider failures without contacting a real provider. A passing test does not prove that a live model account is configured.
+
+## Remaining production work
+
+Authentication, per-user rate limits and quotas, abuse controls, durable conversation storage, cancellation propagation, provider-specific adapters, and deployment configuration are not yet complete.
