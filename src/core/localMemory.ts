@@ -74,13 +74,13 @@ export function buildMemoryContext(
 ): string {
   const selected = memories.filter((memory) => selectedIds.includes(memory.id)).slice(0, 20);
   if (selected.length === 0) return "";
-  const heading = "User-selected MAWA memory context (review before sharing):\\n";
+  const heading = "User-selected MAWA memory context (review before sharing):\n";
   const sections = selected.map((memory, index) =>
-    `[${index + 1}] Saved note · ${new Date(memory.createdAt).toISOString()}\\n${memory.content.trim()}`,
+    `[${index + 1}] Saved note · ${new Date(memory.createdAt).toISOString()}\n${memory.content.trim()}`,
   );
   let output = heading;
   for (const section of sections) {
-    const addition = `\\n\\n${section}`;
+    const addition = `\n\n${section}`;
     if (output.length + addition.length > maxCharacters) break;
     output += addition;
   }
