@@ -19,6 +19,8 @@ def test_intelligence_status_is_honest_without_provider(monkeypatch) -> None:
     memory = next(item for item in data["capabilities"] if item["id"] == "memory_retrieval")
     assert memory["status"] == "client_local_manual"
     assert "auto-injected" in memory["detail"]
+    documents = next(item for item in data["capabilities"] if item["id"] == "document_knowledge")
+    assert documents["status"] == "client_local_manual"
 
 
 def test_intelligence_status_detects_configured_gateway(monkeypatch) -> None:
