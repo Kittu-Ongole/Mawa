@@ -10,9 +10,17 @@ export type LocalMemory = {
   content: string;
   createdAt: number;
 };
+export type LocalDocument = {
+  id: string;
+  name: string;
+  mimeType: string;
+  size: number;
+  content: string;
+  importedAt: number;
+};
 
 const DB_NAME = "mawa-local-memory";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 function makeId(): string {
   return typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -34,6 +42,9 @@ function openDatabase(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains("memories")) {
         db.createObjectStore("memories", { keyPath: "id" });
       }
+      if (!db.objectStoreNames.contains("documents")) {
+        db.createObjectStore("documents", { keyPath: "id" });
+      }
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error ?? new Error("Could not open local storage."));
@@ -48,7 +59,7 @@ async function requestResult<T>(request: IDBRequest<T>): Promise<T> {
 }
 
 async function withStore<T>(
-  storeName: "conversations" | "memories",
+  storeName: "conversations" | "memories" | "documents",
   mode: IDBTransactionMode,
   operation: (store: IDBObjectStore) => IDBRequest<T>,
 ): Promise<T> {
@@ -83,6 +94,31 @@ export function buildMemoryContext(
     const addition = `\n\n${section}`;
     if (output.length + addition.length > maxCharacters) break;
     output += addition;
+  }
+  return output;
+}
+
+export function searchDocuments(documents: LocalDocument[], query: string): LocalDocument[] {
+  const term = query.trim().toLocaleLowerCase();
+  if (!term) return documents;
+  return documents.filter((document) =>
+    document.name.toLocaleLowerCase().includes(term) ||
+    document.content.toLocaleLowerCase().includes(term),
+  );
+}
+
+export function buildDocumentContext(
+  documents: LocalDocument[],
+  selectedIds: string[],
+  maxCharacters = 8_000,
+): string {
+  const selected = documents.filter((document) => selectedIds.includes(document.id)).slice(0, 20);
+  if (selected.length === 0) return "";
+  let output = "User-selected MAWA document context (review before sharing):";
+  for (const document of selected) {
+    const source = `\\n\\n[Source: ${document.name} · imported ${new Date(document.importedAt).toISOString()}]\\n${document.content.trim()}`;
+    if (output.length + source.length > maxCharacters) break;
+    output += source;
   }
   return output;
 }
@@ -124,10 +160,24 @@ export const localMemory = {
     return withStore("memories", "readwrite", (store) => store.delete(id));
   },
 
+  listDocuments(): Promise<LocalDocument[]> {
+    return withStore("documents", "readonly", (store) => store.getAll())
+      .then((items) => items.sort((a, b) => b.importedAt - a.importedAt));
+  },
+
+  addDocument(input: Omit<LocalDocument, "id" | "importedAt">): Promise<IDBValidKey> {
+    const document: LocalDocument = { ...input, id: makeId(), importedAt: Date.now() };
+    return withStore("documents", "readwrite", (store) => store.add(document));
+  },
+
+  deleteDocument(id: string): Promise<undefined> {
+    return withStore("documents", "readwrite", (store) => store.delete(id));
+  },
+
   clearAll(): Promise<void> {
     return Promise.all([
       withStore("conversations", "readwrite", (store) => store.clear()),
-      withStore("memories", "readwrite", (store) => store.clear()),
+      withStore("memories", "readwrite", (store) => store.clear()),\n      withStore("documents", "readwrite", (store) => store.clear()),
     ]).then(() => undefined);
   },
 };
