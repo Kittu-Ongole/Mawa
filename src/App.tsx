@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { BrainCircuit, CheckCircle2, ChevronRight, CircleHelp, ClipboardList, Database, Menu, MessageSquare, Plus, Search, Send, ShieldCheck, Sparkles, Trash2, Wifi } from "lucide-react";
-import { localMemory, type LocalConversation, type LocalMemory, type LocalMessage } from "./core/localMemory";
+import { buildMemoryContext, localMemory, searchMemories, type LocalConversation, type LocalMemory, type LocalMessage } from "./core/localMemory";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
 type Health = { status: string; service: string };
@@ -23,7 +23,7 @@ export default function App() {
   const [agentError, setAgentError] = useState("");
   const [messages, setMessages] = useState<LocalMessage[]>([]);
   const [conversations, setConversations] = useState<LocalConversation[]>([]);
-  const [memories, setMemories] = useState<LocalMemory[]>([]);
+  const [memories, setMemories] = useState<LocalMemory[]>([]);\n  const [memorySearch, setMemorySearch] = useState("");\n  const [selectedMemoryIds, setSelectedMemoryIds] = useState<string[]>([]);\n  const [contextPreview, setContextPreview] = useState("");
   const [activeId, setActiveId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [memoryDraft, setMemoryDraft] = useState("");
@@ -69,7 +69,7 @@ export default function App() {
       item.title.toLowerCase().includes(term) ||
       item.messages.some((message) => message.content.toLowerCase().includes(term)),
     );
-  }, [conversations, search]);
+  }, [conversations, search]);\n\n  const filteredMemories = useMemo(() => searchMemories(memories, memorySearch), [memories, memorySearch]);
 
   function startNewChat() {
     if (busy) return;
@@ -157,6 +157,19 @@ export default function App() {
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not save memory.");
     }
+  }
+
+  function toggleMemorySelection(id: string) {
+    setSelectedMemoryIds((current) =>
+      current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
+    );
+    setContextPreview("");
+  }
+
+  function previewSelectedMemoryContext() {
+    const preview = buildMemoryContext(memories, selectedMemoryIds);
+    setContextPreview(preview);
+    setNotice(preview ? "Context preview created. It has not been sent to MAWA or any model." : "Select at least one saved note first.");
   }
 
   async function removeMemory(id: string) {
@@ -308,16 +321,21 @@ export default function App() {
                 <button className="send-button" type="submit" disabled={!memoryDraft.trim()}><Plus size={17} /> Save memory</button>
               </form>
               <p className="privacy-hint">Do not save passwords, OTPs, payment details or highly sensitive personal information. Saved notes are not automatically sent to the AI model.</p>
-              <div className="memory-list">
-                {memories.length === 0 ? <div className="memory-empty"><Database size={25} /><strong>No saved memories yet</strong><span>Only notes you add here will be stored.</span></div> : memories.map((memory) => <article className="memory-item" key={memory.id}><p>{memory.content}</p><div><time>{new Date(memory.createdAt).toLocaleString()}</time><button onClick={() => void removeMemory(memory.id)} aria-label="Delete memory"><Trash2 size={14} /> Delete</button></div></article>)}
+              <div className="memory-tools">
+                <label className="memory-search"><Search size={14} /><input value={memorySearch} onChange={(event) => setMemorySearch(event.target.value)} placeholder="Search saved knowledge…" /></label>
+                <div className="memory-selection-bar"><span>{selectedMemoryIds.length} selected · up to 20 notes per preview</span><button type="button" className="send-button context-build" onClick={previewSelectedMemoryContext} disabled={selectedMemoryIds.length === 0}>Build context preview</button></div>
               </div>
+              <div className="memory-list">
+                {memories.length === 0 ? <div className="memory-empty"><Database size={25} /><strong>No saved memories yet</strong><span>Only notes you add here will be stored.</span></div> : filteredMemories.length === 0 ? <div className="memory-empty"><Search size={22} /><strong>No matching notes</strong><span>Try a different search phrase.</span></div> : filteredMemories.map((memory) => <article className={`memory-item ${selectedMemoryIds.includes(memory.id) ? "memory-selected" : ""}`} key={memory.id}><label className="memory-pick"><input type="checkbox" checked={selectedMemoryIds.includes(memory.id)} onChange={() => toggleMemorySelection(memory.id)} /><span>Select for context</span></label><p>{memory.content}</p><div><time>{new Date(memory.createdAt).toLocaleString()}</time><button onClick={() => void removeMemory(memory.id)} aria-label="Delete memory"><Trash2 size={14} /> Delete</button></div></article>)}
+              </div>
+              {contextPreview && <section className="context-preview"><div><strong>Context preview</strong><span>Local preview only · Not sent automatically</span></div><textarea readOnly value={contextPreview} rows={8} aria-label="Selected memory context preview" /><p>Review this text before copying it into a conversation. Preview is limited to 20 notes and 8,000 characters.</p></section>}
               <button className="clear-data" onClick={() => void clearLocalData()}><Trash2 size={15} /> Delete all local conversations and memories</button>
             </section>
           ) : (
             <section className="agent-panel">
               <div className="agent-heading">
                 <div><span className="agent-kicker">MAWA AUTONOMY LAYER</span><h2>Agent Studio</h2><p>Turn a goal into a transparent plan. This version plans only; it does not run tools.</p></div>
-                <span className="agent-version">v0.7 foundation</span>
+                <span className="agent-version">v0.8 knowledge foundation</span>
               </div>
               <div className="intelligence-card">
                 <div className="intelligence-title"><BrainCircuit size={18} /><strong>Intelligence Core</strong><span className={intelligence?.ready ? "core-state ready" : "core-state"}>{intelligence?.ready ? "Provider connected" : "Local foundation"}</span></div>
@@ -348,7 +366,7 @@ export default function App() {
 
           {notice && view === "memory" && <div className="chat-notice" role="status">{notice}</div>}
           <div className="bottom-note"><Wifi size={16} /><span>Mobile-first interface · Local history stays in this browser profile.</span><CircleHelp size={16} /></div>
-          <footer>MAWA · Multi-purpose AI With Attitude <span>Development build · v0.7.0</span></footer>
+          <footer>MAWA · Multi-purpose AI With Attitude <span>Development build · v0.8.0</span></footer>
         </div>
       </section>
     </main>
