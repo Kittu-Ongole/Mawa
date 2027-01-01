@@ -70,9 +70,9 @@ def test_stream_returns_real_provider_deltas(monkeypatch) -> None:
         assert request.headers["Authorization"] == "Bearer test-secret"
         assert b'"stream":true' in request.content
         body = (
-            b'data: {"choices":[{"delta":{"content":"Hello "}}]}\\n\\n'
-            b'data: {"choices":[{"delta":{"content":"MAWA"}}]}\\n\\n'
-            b'data: [DONE]\\n\\n'
+            b'data: {"choices":[{"delta":{"content":"Hello "}}]}\n\n'
+            b'data: {"choices":[{"delta":{"content":"MAWA"}}]}\n\n'
+            b'data: [DONE]\n\n'
         )
         return httpx.Response(200, content=body, headers={"content-type": "text/event-stream"})
 
