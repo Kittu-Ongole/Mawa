@@ -6,6 +6,7 @@ from fastapi.responses import StreamingResponse
 
 from backend.app.agent_engine import create_plan
 from backend.app.agent_schemas import AgentPlanRequest
+from backend.app.intelligence import get_intelligence_status
 from backend.app.model_gateway import ProviderError, stream_chat, get_gateway_status
 from backend.app.schemas import ChatRequest
 from backend.app.tool_registry import list_tools
@@ -29,6 +30,11 @@ async def health() -> dict[str, str]:
 async def model_status() -> dict[str, str | bool | None]:
     status = get_gateway_status()
     return {"configured": status.configured, "provider": status.provider, "model": status.model}
+
+
+@app.get("/api/intelligence/status")
+async def intelligence_status() -> dict[str, object]:
+    return get_intelligence_status()
 
 
 @app.get("/api/tools")
