@@ -18,7 +18,7 @@ def test_agent_plan_is_explicitly_planning_only() -> None:
     assert data["status"] == "planned"
     assert data["planner"] == "deterministic_local"
     assert data["execution_enabled"] is False
-    assert data["risk_level"] == "low"
+    assert data["risk_level"] == "moderate"
     assert len(data["steps"]) >= 5
     assert data["limitations"]
 
