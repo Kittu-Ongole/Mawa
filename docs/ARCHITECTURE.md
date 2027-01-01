@@ -148,3 +148,18 @@ The first knowledge milestone adds user-controlled retrieval over the existing b
 - Notes remain user-authored content. MAWA does not invent source citations or confidence scores for notes that have no source metadata.
 
 This is not yet document ingestion, semantic/vector search, cross-device sync, or automatic memory retrieval. Those require explicit source handling, supported file parsing, provenance fields, and user-controlled permissions.
+
+
+## 12. Document Intelligence foundation (v0.9)
+
+The Knowledge Library adds local ingestion for user-selected TXT and Markdown files:
+
+- Import supports `.txt`, `.md`, and `.markdown`, with a 1 MB per-file limit.
+- Text is extracted by the browser File API and stored in the existing IndexedDB database.
+- IndexedDB upgrades from version 1 to 2 by adding a `documents` object store; existing conversations and memories are preserved.
+- Users can search filenames and document text locally, select up to 20 documents, and build an 8,000-character source-labelled context preview.
+- The preview remains on-device and is not automatically attached to chat requests.
+- Users can remove individual documents. Delete-all local data now includes documents.
+- PDF, DOCX, OCR, semantic/vector search, automatic retrieval, cloud sync, and server-side document processing are not implemented in this milestone.
+
+The import UI treats document contents as untrusted user-provided data. Source labels identify the imported filename and timestamp; they do not independently validate the document's claims. The current store is browser-local and is not encrypted cloud storage.
