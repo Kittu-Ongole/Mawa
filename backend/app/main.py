@@ -11,7 +11,7 @@ from backend.app.model_gateway import ProviderError, stream_chat, get_gateway_st
 from backend.app.schemas import ChatRequest
 from backend.app.tool_registry import list_tools
 
-app = FastAPI(title="MAWA API", version="0.8.0", description="Multi-purpose AI With Attitude — core API")
+app = FastAPI(title="MAWA API", version="0.9.0", description="Multi-purpose AI With Attitude — core API")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
@@ -64,10 +64,10 @@ async def chat_stream(request: ChatRequest) -> StreamingResponse:
     async def events():
         try:
             async for chunk in stream_chat([message.model_dump() for message in request.messages]):
-                yield f"data: {json.dumps({'type': 'token', 'content': chunk})}\\n\\n"
-            yield f"data: {json.dumps({'type': 'done'})}\\n\\n"
+                yield f"data: {json.dumps({'type': 'token', 'content': chunk})}\n\n"
+            yield f"data: {json.dumps({'type': 'done'})}\n\n"
         except ProviderError as exc:
-            yield f"data: {json.dumps({'type': 'error', 'message': str(exc)})}\\n\\n"
+            yield f"data: {json.dumps({'type': 'error', 'message': str(exc)})}\n\n"
 
     return StreamingResponse(
         events(),
@@ -78,4 +78,4 @@ async def chat_stream(request: ChatRequest) -> StreamingResponse:
 
 @app.get("/")
 async def root() -> dict[str, str]:
-    return {"name": "MAWA API", "version": "0.8.0", "docs": "/docs"}
+    return {"name": "MAWA API", "version": "0.9.0", "docs": "/docs"}
