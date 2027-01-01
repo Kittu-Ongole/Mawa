@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { BrainCircuit, CheckCircle2, ChevronRight, CircleHelp, ClipboardList, Database, Menu, MessageSquare, Plus, Search, Send, ShieldCheck, Sparkles, Trash2, Wifi } from "lucide-react";
-import { buildMemoryContext, localMemory, searchMemories, type LocalConversation, type LocalMemory, type LocalMessage } from "./core/localMemory";
+import { BrainCircuit, CheckCircle2, ChevronRight, CircleHelp, ClipboardList, Database, FileText, Menu, MessageSquare, Plus, Search, Send, ShieldCheck, Sparkles, Trash2, Upload, Wifi } from "lucide-react";
+import { buildDocumentContext, buildMemoryContext, localMemory, searchDocuments, searchMemories, type LocalConversation, type LocalDocument, type LocalMemory, type LocalMessage } from "./core/localMemory";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
 type Health = { status: string; service: string };
@@ -14,7 +14,7 @@ export default function App() {
   const [configured, setConfigured] = useState(false);
   const [modelName, setModelName] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [view, setView] = useState<"assistant" | "memory" | "agents">("assistant");
+  const [view, setView] = useState<"assistant" | "memory" | "documents" | "agents">("assistant");
   const [agentTask, setAgentTask] = useState("");
   const [agentPlan, setAgentPlan] = useState<AgentPlan | null>(null);
   const [agentTools, setAgentTools] = useState<AgentTool[]>([]);
@@ -24,6 +24,12 @@ export default function App() {
   const [messages, setMessages] = useState<LocalMessage[]>([]);
   const [conversations, setConversations] = useState<LocalConversation[]>([]);
   const [memories, setMemories] = useState<LocalMemory[]>([]);
+  const [documents, setDocuments] = useState<LocalDocument[]>([]);
+  const [documentSearch, setDocumentSearch] = useState("");
+  const [selectedDocumentIds, setSelectedDocumentIds] = useState<string[]>([]);
+  const [documentContextPreview, setDocumentContextPreview] = useState("");
+  const [documentNotice, setDocumentNotice] = useState("");
+  const [documentBusy, setDocumentBusy] = useState(false);
   const [memorySearch, setMemorySearch] = useState("");
   const [selectedMemoryIds, setSelectedMemoryIds] = useState<string[]>([]);
   const [contextPreview, setContextPreview] = useState("");
@@ -39,10 +45,10 @@ export default function App() {
   async function refreshLocalData() {
     const [savedConversations, savedMemories] = await Promise.all([
       localMemory.listConversations(),
-      localMemory.listMemories(),
+      localMemory.listMemories(),\n      localMemory.listDocuments(),
     ]);
     setConversations(savedConversations);
-    setMemories(savedMemories);
+    setMemories(savedMemories);\n    setDocuments(await localMemory.listDocuments());
     setStorageReady(true);
   }
 
@@ -74,7 +80,7 @@ export default function App() {
     );
   }, [conversations, search]);
 
-  const filteredMemories = useMemo(() => searchMemories(memories, memorySearch), [memories, memorySearch]);
+  const filteredMemories = useMemo(() => searchMemories(memories, memorySearch), [memories, memorySearch]);\n  const filteredDocuments = useMemo(() => searchDocuments(documents, documentSearch), [documents, documentSearch]);
 
   function startNewChat() {
     if (busy) return;
@@ -147,6 +153,65 @@ export default function App() {
       setAgentError(error instanceof Error ? error.message : "Planning failed.");
     } finally {
       setAgentBusy(false);
+    }
+  }
+
+  async function importDocuments(event: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = "";
+    if (!files.length) return;
+    setDocumentBusy(true);
+    setDocumentNotice("");
+    try {
+      for (const file of files) {
+        const lower = file.name.toLocaleLowerCase();
+        if (!lower.endsWith(".txt") && !lower.endsWith(".md") && !lower.endsWith(".markdown")) {
+          throw new Error(`Unsupported file: ${file.name}. Import TXT or Markdown files only in this version.`);
+        }
+        if (file.size > 1_000_000) {
+          throw new Error(`${file.name} is larger than the 1 MB per-file limit.`);
+        }
+        const content = await file.text();
+        if (!content.trim()) throw new Error(`${file.name} is empty.`);
+        await localMemory.addDocument({
+          name: file.name,
+          mimeType: file.type || "text/plain",
+          size: file.size,
+          content,
+        });
+      }
+      await refreshLocalData();
+      setDocumentNotice(`Imported ${files.length} document(s) to this browser only.`);
+    } catch (error) {
+      setDocumentNotice(error instanceof Error ? error.message : "Document import failed.");
+      await refreshLocalData().catch(() => undefined);
+    } finally {
+      setDocumentBusy(false);
+    }
+  }
+
+  function toggleDocumentSelection(id: string) {
+    setSelectedDocumentIds((current) =>
+      current.includes(id) ? current.filter((item) => item !== id) : current.length >= 20 ? current : [...current, id],
+    );
+    setDocumentContextPreview("");
+  }
+
+  function previewSelectedDocuments() {
+    const preview = buildDocumentContext(documents, selectedDocumentIds);
+    setDocumentContextPreview(preview);
+    setDocumentNotice(preview ? "Document context preview created locally. It has not been sent to MAWA." : "Select at least one document.");
+  }
+
+  async function removeDocument(id: string) {
+    try {
+      await localMemory.deleteDocument(id);
+      setSelectedDocumentIds((current) => current.filter((item) => item !== id));
+      setDocumentContextPreview("");
+      await refreshLocalData();
+      setDocumentNotice("Document removed from this device.");
+    } catch (error) {
+      setDocumentNotice(error instanceof Error ? error.message : "Could not delete document.");
     }
   }
 
@@ -280,7 +345,7 @@ export default function App() {
       <aside className={`sidebar ${menuOpen ? "sidebar-open" : ""}`}>
         <div className="brand"><div className="brand-mark"><BrainCircuit size={22} /></div><div><strong>MAWA</strong><small>Intelligence workspace</small></div></div>
         <button className={`nav-item ${view === "assistant" ? "active" : ""}`} onClick={() => setView("assistant")}><MessageSquare size={17} /> Assistant</button>
-        <button className={`nav-item ${view === "memory" ? "active" : ""}`} onClick={() => { setView("memory"); setMenuOpen(false); }}><Database size={17} /> Memory <span className="nav-count">{memories.length}</span></button>
+        <button className={`nav-item ${view === "documents" ? "active" : ""}`} onClick={() => { setView("documents"); setMenuOpen(false); }}><FileText size={17} /> Knowledge <span className="nav-count">{documents.length}</span></button>\n        <button className={`nav-item ${view === "memory" ? "active" : ""}`} onClick={() => { setView("memory"); setMenuOpen(false); }}><Database size={17} /> Memory <span className="nav-count">{memories.length}</span></button>
         <button className={`nav-item ${view === "agents" ? "active" : ""}`} onClick={() => void openAgents()}><ClipboardList size={17} /> Agent Studio</button>
         <div className="nav-label">CONVERSATIONS</div>
         <label className="history-search"><Search size={14} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search history…" /></label>
@@ -298,7 +363,7 @@ export default function App() {
       <section className="main">
         <header className="topbar">
           <button className="icon-button mobile-menu" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle menu"><Menu size={20} /></button>
-          <div className="crumb">Workspace <ChevronRight size={14} /> <strong>{view === "memory" ? "Memory" : view === "agents" ? "Agent Studio" : "Assistant"}</strong></div>
+          <div className="crumb">Workspace <ChevronRight size={14} /> <strong>{view === "memory" ? "Memory" : view === "documents" ? "Knowledge" : view === "agents" ? "Agent Studio" : "Assistant"}</strong></div>
           <div className="status"><span className={`status-dot ${health}`} /> API {health}</div>
         </header>
 
@@ -322,6 +387,26 @@ export default function App() {
                 <div className="composer-footer"><span>{configured ? "Enter to send · Shift + Enter for a new line" : "Live chat will activate after a model is configured"}</span><button className="send-button" type="submit" disabled={!configured || busy || !draft.trim()} aria-label="Send message">{busy ? <span className="spinner" /> : <Send size={17} />}</button></div>
               </form>
             </div>
+          ) : view === "documents" ? (
+            <section className="memory-panel document-panel">
+              <div className="memory-heading"><div><h2>Knowledge Library</h2><p>Import and search your own text documents. Files stay in this browser.</p></div><span className="local-label"><ShieldCheck size={13} /> Local only</span></div>
+              <label className="document-import">
+                <Upload size={18} />
+                <strong>{documentBusy ? "Importing…" : "Import TXT / Markdown"}</strong>
+                <span>Up to 1 MB per file · Multiple files supported</span>
+                <input type="file" accept=".txt,.md,.markdown,text/plain,text/markdown" multiple disabled={documentBusy} onChange={importDocuments} />
+              </label>
+              <p className="privacy-hint">This version reads plain text and Markdown only. PDFs, DOCX, OCR, cloud sync and semantic search are not enabled yet. Imported text is stored in this browser's IndexedDB.</p>
+              <div className="memory-tools">
+                <label className="memory-search"><Search size={14} /><input value={documentSearch} onChange={(event) => setDocumentSearch(event.target.value)} placeholder="Search document names and text…" /></label>
+                <div className="memory-selection-bar"><span>{selectedDocumentIds.length} selected · up to 20 documents</span><button type="button" className="send-button context-build" onClick={previewSelectedDocuments} disabled={!selectedDocumentIds.length}>Build source context</button></div>
+              </div>
+              <div className="document-list">
+                {documents.length === 0 ? <div className="memory-empty"><FileText size={25} /><strong>No documents yet</strong><span>Import a TXT or Markdown file to start your knowledge library.</span></div> : filteredDocuments.length === 0 ? <div className="memory-empty"><Search size={22} /><strong>No matching documents</strong><span>Try another filename or phrase.</span></div> : filteredDocuments.map((document) => <article className={`document-item ${selectedDocumentIds.includes(document.id) ? "memory-selected" : ""}`} key={document.id}><label className="memory-pick"><input type="checkbox" checked={selectedDocumentIds.includes(document.id)} onChange={() => toggleDocumentSelection(document.id)} /><span>Select source</span></label><div className="document-title"><FileText size={16} /><strong>{document.name}</strong></div><p>{document.content.slice(0, 220)}{document.content.length > 220 ? "…" : ""}</p><div className="document-meta"><span>{(document.size / 1024).toFixed(1)} KB</span><time>{new Date(document.importedAt).toLocaleString()}</time><button type="button" onClick={() => void removeDocument(document.id)}><Trash2 size={13} /> Remove</button></div></article>)}
+              </div>
+              {documentContextPreview && <section className="context-preview"><div><strong>Source context preview</strong><span>Local only · Not sent automatically</span></div><textarea readOnly value={documentContextPreview} rows={9} aria-label="Selected document context preview" /><p>Review source labels and excerpts before sharing. Preview is limited to 20 documents and 8,000 characters.</p></section>}
+              {documentNotice && <div className="chat-notice" role="status">{documentNotice}</div>}
+            </section>
           ) : view === "memory" ? (
             <section className="memory-panel">
               <div className="memory-heading"><div><h2>MAWA Memory</h2><p>Save useful notes you choose to keep across conversations.</p></div><span className="local-label"><ShieldCheck size={13} /> This device only</span></div>
@@ -344,7 +429,7 @@ export default function App() {
             <section className="agent-panel">
               <div className="agent-heading">
                 <div><span className="agent-kicker">MAWA AUTONOMY LAYER</span><h2>Agent Studio</h2><p>Turn a goal into a transparent plan. This version plans only; it does not run tools.</p></div>
-                <span className="agent-version">v0.8 knowledge foundation</span>
+                <span className="agent-version">v0.9 document intelligence</span>
               </div>
               <div className="intelligence-card">
                 <div className="intelligence-title"><BrainCircuit size={18} /><strong>Intelligence Core</strong><span className={intelligence?.ready ? "core-state ready" : "core-state"}>{intelligence?.ready ? "Provider connected" : "Local foundation"}</span></div>
@@ -375,7 +460,7 @@ export default function App() {
 
           {notice && view === "memory" && <div className="chat-notice" role="status">{notice}</div>}
           <div className="bottom-note"><Wifi size={16} /><span>Mobile-first interface · Local history stays in this browser profile.</span><CircleHelp size={16} /></div>
-          <footer>MAWA · Multi-purpose AI With Attitude <span>Development build · v0.8.0</span></footer>
+          <footer>MAWA · Multi-purpose AI With Attitude <span>Development build · v0.9.0</span></footer>
         </div>
       </section>
     </main>
