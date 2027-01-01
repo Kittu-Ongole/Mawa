@@ -116,7 +116,7 @@ export function buildDocumentContext(
   if (selected.length === 0) return "";
   let output = "User-selected MAWA document context (review before sharing):";
   for (const document of selected) {
-    const source = `\\n\\n[Source: ${document.name} · imported ${new Date(document.importedAt).toISOString()}]\\n${document.content.trim()}`;
+    const source = `\n\n[Source: ${document.name} · imported ${new Date(document.importedAt).toISOString()}]\\n${document.content.trim()}`;
     if (output.length + source.length > maxCharacters) break;
     output += source;
   }
