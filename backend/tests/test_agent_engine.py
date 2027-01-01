@@ -45,3 +45,19 @@ def test_tool_catalogue_is_not_executable() -> None:
     assert data["execution_enabled"] is False
     assert data["tools"]
     assert all(tool["execution_enabled"] is False for tool in data["tools"])
+
+
+def test_chat_stream_uses_real_sse_line_delimiters(monkeypatch) -> None:
+    from types import SimpleNamespace
+    import asyncio
+    import backend.app.main as main_module
+
+    async def fake_stream_chat(messages):
+        yield "hello"
+    monkeypatch.setattr(main_module, "get_gateway_status", lambda: SimpleNamespace(configured=True))
+    monkeypatch.setattr(main_module, "stream_chat", fake_stream_chat)
+    response = client.post("/api/chat/stream", json={"messages": [{"role": "user", "content": "Hi"}]})
+    assert response.status_code == 200
+    assert "data: " in response.text
+    assert "\\n\\n" not in response.text
+    assert "\n\n" in response.text
