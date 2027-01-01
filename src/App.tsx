@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { BrainCircuit, CheckCircle2, ChevronRight, CircleHelp, ClipboardList, Database, FileText, Menu, MessageSquare, Plus, Search, Send, ShieldCheck, Sparkles, Trash2, Upload, Wifi } from "lucide-react";
 import { buildDocumentContext, buildMemoryContext, localMemory, searchDocuments, searchMemories, type LocalConversation, type LocalDocument, type LocalMemory, type LocalMessage } from "./core/localMemory";
 
@@ -48,7 +48,7 @@ export default function App() {
       localMemory.listMemories(),\n      localMemory.listDocuments(),
     ]);
     setConversations(savedConversations);
-    setMemories(savedMemories);\n    setDocuments(await localMemory.listDocuments());
+    setMemories(savedMemories);\n    setDocuments(savedDocuments);
     setStorageReady(true);
   }
 
@@ -156,7 +156,7 @@ export default function App() {
     }
   }
 
-  async function importDocuments(event: React.ChangeEvent<HTMLInputElement>) {
+  async function importDocuments(event: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files ?? []);
     event.target.value = "";
     if (!files.length) return;
@@ -423,7 +423,7 @@ export default function App() {
                 {memories.length === 0 ? <div className="memory-empty"><Database size={25} /><strong>No saved memories yet</strong><span>Only notes you add here will be stored.</span></div> : filteredMemories.length === 0 ? <div className="memory-empty"><Search size={22} /><strong>No matching notes</strong><span>Try a different search phrase.</span></div> : filteredMemories.map((memory) => <article className={`memory-item ${selectedMemoryIds.includes(memory.id) ? "memory-selected" : ""}`} key={memory.id}><label className="memory-pick"><input type="checkbox" checked={selectedMemoryIds.includes(memory.id)} onChange={() => toggleMemorySelection(memory.id)} /><span>Select for context</span></label><p>{memory.content}</p><div><time>{new Date(memory.createdAt).toLocaleString()}</time><button onClick={() => void removeMemory(memory.id)} aria-label="Delete memory"><Trash2 size={14} /> Delete</button></div></article>)}
               </div>
               {contextPreview && <section className="context-preview"><div><strong>Context preview</strong><span>Local preview only · Not sent automatically</span></div><textarea readOnly value={contextPreview} rows={8} aria-label="Selected memory context preview" /><p>Review this text before copying it into a conversation. Preview is limited to 20 notes and 8,000 characters.</p></section>}
-              <button className="clear-data" onClick={() => void clearLocalData()}><Trash2 size={15} /> Delete all local conversations and memories</button>
+              <button className="clear-data" onClick={() => void clearLocalData()}><Trash2 size={15} /> Delete all local conversations, memories and documents</button>
             </section>
           ) : (
             <section className="agent-panel">
