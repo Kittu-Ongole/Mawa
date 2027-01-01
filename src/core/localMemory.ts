@@ -1,0 +1,107 @@
+export type LocalMessage = { role: "user" | "assistant"; content: string };
+export type LocalConversation = {
+  id: string;
+  title: string;
+  messages: LocalMessage[];
+  updatedAt: number;
+};
+export type LocalMemory = {
+  id: string;
+  content: string;
+  createdAt: number;
+};
+
+const DB_NAME = "mawa-local-memory";
+const DB_VERSION = 1;
+
+function makeId(): string {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+function openDatabase(): Promise<IDBDatabase> {
+  if (typeof indexedDB === "undefined") {
+    return Promise.reject(new Error("This browser does not support local IndexedDB storage."));
+  }
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains("conversations")) {
+        db.createObjectStore("conversations", { keyPath: "id" });
+      }
+      if (!db.objectStoreNames.contains("memories")) {
+        db.createObjectStore("memories", { keyPath: "id" });
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error ?? new Error("Could not open local storage."));
+  });
+}
+
+async function requestResult<T>(request: IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error ?? new Error("Local storage request failed."));
+  });
+}
+
+async function withStore<T>(
+  storeName: "conversations" | "memories",
+  mode: IDBTransactionMode,
+  operation: (store: IDBObjectStore) => IDBRequest<T>,
+): Promise<T> {
+  const db = await openDatabase();
+  try {
+    const transaction = db.transaction(storeName, mode);
+    return await requestResult(operation(transaction.objectStore(storeName)));
+  } finally {
+    db.close();
+  }
+}
+
+export const localMemory = {
+  newConversation(messages: LocalMessage[] = []): LocalConversation {
+    return {
+      id: makeId(),
+      title: messages.find((message) => message.role === "user")?.content.slice(0, 56) || "New conversation",
+      messages,
+      updatedAt: Date.now(),
+    };
+  },
+
+  listConversations(): Promise<LocalConversation[]> {
+    return withStore("conversations", "readonly", (store) => store.getAll())
+      .then((items) => items.sort((a, b) => b.updatedAt - a.updatedAt));
+  },
+
+  saveConversation(conversation: LocalConversation): Promise<IDBValidKey> {
+    return withStore("conversations", "readwrite", (store) => store.put(conversation));
+  },
+
+  deleteConversation(id: string): Promise<undefined> {
+    return withStore("conversations", "readwrite", (store) => store.delete(id));
+  },
+
+  listMemories(): Promise<LocalMemory[]> {
+    return withStore("memories", "readonly", (store) => store.getAll())
+      .then((items) => items.sort((a, b) => b.createdAt - a.createdAt));
+  },
+
+  addMemory(content: string): Promise<IDBValidKey> {
+    const memory: LocalMemory = { id: makeId(), content: content.trim(), createdAt: Date.now() };
+    return withStore("memories", "readwrite", (store) => store.add(memory));
+  },
+
+  deleteMemory(id: string): Promise<undefined> {
+    return withStore("memories", "readwrite", (store) => store.delete(id));
+  },
+
+  clearAll(): Promise<void> {
+    return Promise.all([
+      withStore("conversations", "readwrite", (store) => store.clear()),
+      withStore("memories", "readwrite", (store) => store.clear()),
+    ]).then(() => undefined);
+  },
+};
