@@ -1,6 +1,5 @@
 from fastapi.testclient import TestClient
 import httpx
-import pytest
 
 from backend.app.main import app
 from backend.app import model_gateway
@@ -27,20 +26,20 @@ def test_model_status_is_unconfigured_without_environment(monkeypatch) -> None:
     assert response.json() == {"configured": False, "provider": None, "model": None}
 
 
-def test_chat_fails_clearly_when_provider_is_not_configured(monkeypatch) -> None:
+def test_stream_fails_clearly_when_provider_is_not_configured(monkeypatch) -> None:
     clear_provider(monkeypatch)
-    response = client.post("/api/chat", json={"messages": [{"role": "user", "content": "Hello MAWA"}]})
+    response = client.post("/api/chat/stream", json={"messages": [{"role": "user", "content": "Hello MAWA"}]})
     assert response.status_code == 503
     assert response.json()["detail"]["code"] == "model_provider_not_configured"
 
 
 def test_chat_rejects_blank_message() -> None:
-    response = client.post("/api/chat", json={"messages": [{"role": "user", "content": "   "}]})
+    response = client.post("/api/chat/stream", json={"messages": [{"role": "user", "content": "   "}]})
     assert response.status_code == 422
 
 
 def test_chat_rejects_too_many_messages() -> None:
-    response = client.post("/api/chat", json={"messages": [{"role": "user", "content": "Hi"} for _ in range(21)]})
+    response = client.post("/api/chat/stream", json={"messages": [{"role": "user", "content": "Hi"} for _ in range(21)]})
     assert response.status_code == 422
 
 
@@ -54,26 +53,6 @@ def test_unknown_provider_is_not_reported_as_configured(monkeypatch) -> None:
     assert response.json()["configured"] is False
 
 
-def test_chat_calls_openai_compatible_provider(monkeypatch) -> None:
-    configure_provider(monkeypatch)
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        assert request.url.path == "/v1/chat/completions"
-        assert request.headers["Authorization"] == "Bearer test-secret"
-        body = __import__("json").loads(request.content)
-        assert body["max_tokens"] == 1024
-        return httpx.Response(200, json={"choices": [{"message": {"content": "Hello from the test model"}}]})
-
-    monkeypatch.setattr(
-        model_gateway.httpx,
-        "AsyncClient",
-        lambda **kwargs: httpx.AsyncClient(transport=httpx.MockTransport(handler), **kwargs),
-    )
-    response = client.post("/api/chat", json={"messages": [{"role": "user", "content": "Hello"}]})
-    assert response.status_code == 200
-    assert response.json()["message"]["content"] == "Hello from the test model"
-
-
 def test_insecure_provider_url_is_not_accepted(monkeypatch) -> None:
     configure_provider(monkeypatch)
     monkeypatch.setenv("MAWA_MODEL_BASE_URL", "http://api.example.test/v1")
@@ -81,7 +60,33 @@ def test_insecure_provider_url_is_not_accepted(monkeypatch) -> None:
     assert response.json()["configured"] is False
 
 
-def test_provider_error_is_normalized(monkeypatch) -> None:
+def test_stream_returns_real_provider_deltas(monkeypatch) -> None:
+    configure_provider(monkeypatch)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/v1/chat/completions"
+        assert request.headers["Authorization"] == "Bearer test-secret"
+        assert b'"stream":true' in request.content
+        body = (
+            b'data: {"choices":[{"delta":{"content":"Hello "}}]}\\n\\n'
+            b'data: {"choices":[{"delta":{"content":"MAWA"}}]}\\n\\n'
+            b'data: [DONE]\\n\\n'
+        )
+        return httpx.Response(200, content=body, headers={"content-type": "text/event-stream"})
+
+    monkeypatch.setattr(
+        model_gateway.httpx,
+        "AsyncClient",
+        lambda **kwargs: httpx.AsyncClient(transport=httpx.MockTransport(handler), **kwargs),
+    )
+    response = client.post("/api/chat/stream", json={"messages": [{"role": "user", "content": "Hello"}]})
+    assert response.status_code == 200
+    assert '"content": "Hello "' in response.text
+    assert '"content": "MAWA"' in response.text
+    assert '"type": "done"' in response.text
+
+
+def test_provider_http_error_is_sent_as_stream_error(monkeypatch) -> None:
     configure_provider(monkeypatch)
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -92,6 +97,7 @@ def test_provider_error_is_normalized(monkeypatch) -> None:
         "AsyncClient",
         lambda **kwargs: httpx.AsyncClient(transport=httpx.MockTransport(handler), **kwargs),
     )
-    response = client.post("/api/chat", json={"messages": [{"role": "user", "content": "Hello"}]})
-    assert response.status_code == 502
-    assert response.json()["detail"]["code"] == "model_provider_error"
+    response = client.post("/api/chat/stream", json={"messages": [{"role": "user", "content": "Hello"}]})
+    assert response.status_code == 200
+    assert '"type": "error"' in response.text
+    assert "HTTP 429" in response.text
