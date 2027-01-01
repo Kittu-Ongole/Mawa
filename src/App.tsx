@@ -1,16 +1,26 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { Activity, BrainCircuit, ChevronRight, CircleHelp, Cpu, Database, Menu, MessageSquare, Plus, Search, Send, ShieldCheck, Sparkles, Trash2, Wifi } from "lucide-react";
+import { BrainCircuit, CheckCircle2, ChevronRight, CircleHelp, ClipboardList, Database, Menu, MessageSquare, Plus, Search, Send, ShieldCheck, Sparkles, Trash2, Wifi } from "lucide-react";
 import { localMemory, type LocalConversation, type LocalMemory, type LocalMessage } from "./core/localMemory";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
 type Health = { status: string; service: string };
+type PlanStep = { id: string; title: string; description: string; status: string; approval_required: boolean };
+type AgentPlan = { status: string; planner: string; execution_enabled: boolean; task: string; risk_level: "low" | "moderate" | "high"; approval_required: boolean; steps: PlanStep[]; limitations: string[] };
+type AgentTool = { id: string; name: string; description: string; permission: string; risk_level: string; execution_enabled: boolean };
+type IntelligenceStatus = { ready: boolean; mode: string; provider: string | null; model: string | null; capabilities: { id: string; name: string; status: string; detail: string }[]; safety: { automatic_actions_enabled: boolean; memory_auto_injection_enabled: boolean; provider_secrets_exposed_to_client: boolean } };
 
 export default function App() {
   const [health, setHealth] = useState<"checking" | "online" | "offline">("checking");
   const [configured, setConfigured] = useState(false);
   const [modelName, setModelName] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [view, setView] = useState<"assistant" | "memory">("assistant");
+  const [view, setView] = useState<"assistant" | "memory" | "agents">("assistant");
+  const [agentTask, setAgentTask] = useState("");
+  const [agentPlan, setAgentPlan] = useState<AgentPlan | null>(null);
+  const [agentTools, setAgentTools] = useState<AgentTool[]>([]);
+  const [intelligence, setIntelligence] = useState<IntelligenceStatus | null>(null);
+  const [agentBusy, setAgentBusy] = useState(false);
+  const [agentError, setAgentError] = useState("");
   const [messages, setMessages] = useState<LocalMessage[]>([]);
   const [conversations, setConversations] = useState<LocalConversation[]>([]);
   const [memories, setMemories] = useState<LocalMemory[]>([]);
@@ -90,6 +100,48 @@ export default function App() {
       await refreshLocalData();
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not delete conversation.");
+    }
+  }
+
+  async function openAgents() {
+    setView("agents");
+    setMenuOpen(false);
+    setAgentError("");
+    try {
+      const [statusResponse, toolsResponse] = await Promise.all([
+        fetch(`${API_BASE}/api/intelligence/status`),
+        fetch(`${API_BASE}/api/tools`),
+      ]);
+      if (!statusResponse.ok || !toolsResponse.ok) throw new Error("Could not load Agent Studio data.");
+      const status = await statusResponse.json() as IntelligenceStatus;
+      const tools = await toolsResponse.json() as { tools: AgentTool[] };
+      setIntelligence(status);
+      setAgentTools(tools.tools);
+    } catch (error) {
+      setAgentError(error instanceof Error ? error.message : "Agent Studio is unavailable.");
+    }
+  }
+
+  async function createAgentPlan(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const task = agentTask.trim();
+    if (task.length < 3 || agentBusy) return;
+    setAgentBusy(true);
+    setAgentError("");
+    setAgentPlan(null);
+    try {
+      const response = await fetch(`${API_BASE}/api/agents/plan`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ task }),
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.detail?.message ?? "Could not create a task plan.");
+      setAgentPlan(body as AgentPlan);
+    } catch (error) {
+      setAgentError(error instanceof Error ? error.message : "Planning failed.");
+    } finally {
+      setAgentBusy(false);
     }
   }
 
@@ -206,7 +258,7 @@ export default function App() {
       <aside className={`sidebar ${menuOpen ? "sidebar-open" : ""}`}>
         <div className="brand"><div className="brand-mark"><BrainCircuit size={22} /></div><div><strong>MAWA</strong><small>Intelligence workspace</small></div></div>
         <button className={`nav-item ${view === "assistant" ? "active" : ""}`} onClick={() => setView("assistant")}><MessageSquare size={17} /> Assistant</button>
-        <button className={`nav-item ${view === "memory" ? "active" : ""}`} onClick={() => { setView("memory"); setMenuOpen(false); }}><Database size={17} /> Memory <span className="nav-count">{memories.length}</span></button>
+        <button className={`nav-item ${view === "memory" ? "active" : ""}`} onClick={() => { setView("memory"); setMenuOpen(false); }}><Database size={17} /> Memory <span className="nav-count">{memories.length}</span></button>\n        <button className={`nav-item ${view === "agents" ? "active" : ""}`} onClick={() => void openAgents()}><ClipboardList size={17} /> Agent Studio</button>
         <div className="nav-label">CONVERSATIONS</div>
         <label className="history-search"><Search size={14} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search history…" /></label>
         <div className="history-list">
@@ -223,7 +275,7 @@ export default function App() {
       <section className="main">
         <header className="topbar">
           <button className="icon-button mobile-menu" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle menu"><Menu size={20} /></button>
-          <div className="crumb">Workspace <ChevronRight size={14} /> <strong>{view === "memory" ? "Memory" : "Assistant"}</strong></div>
+          <div className="crumb">Workspace <ChevronRight size={14} /> <strong>{view === "memory" ? "Memory" : view === "agents" ? "Agent Studio" : "Assistant"}</strong></div>
           <div className="status"><span className={`status-dot ${health}`} /> API {health}</div>
         </header>
 
@@ -260,11 +312,42 @@ export default function App() {
               </div>
               <button className="clear-data" onClick={() => void clearLocalData()}><Trash2 size={15} /> Delete all local conversations and memories</button>
             </section>
+          ) : (
+            <section className="agent-panel">
+              <div className="agent-heading">
+                <div><span className="agent-kicker">MAWA AUTONOMY LAYER</span><h2>Agent Studio</h2><p>Turn a goal into a transparent plan. This version plans only; it does not run tools.</p></div>
+                <span className="agent-version">v0.7 foundation</span>
+              </div>
+              <div className="intelligence-card">
+                <div className="intelligence-title"><BrainCircuit size={18} /><strong>Intelligence Core</strong><span className={intelligence?.ready ? "core-state ready" : "core-state"}>{intelligence?.ready ? "Provider connected" : "Local foundation"}</span></div>
+                <p>{intelligence?.ready ? `Model gateway configured · ${intelligence.model ?? "model name unavailable"}` : "No model provider configured. Planning is available locally; live AI reasoning requires a backend model provider."}</p>
+                <div className="capability-statuses">
+                  {(intelligence?.capabilities ?? []).map((capability) => <div className="capability-status" key={capability.id}><span>{capability.name}</span><strong>{capability.status.replaceAll("_", " ")}</strong></div>)}
+                </div>
+              </div>
+              <form className="agent-form" onSubmit={createAgentPlan}>
+                <label htmlFor="agent-task">What should MAWA plan?</label>
+                <textarea id="agent-task" value={agentTask} onChange={(event) => setAgentTask(event.target.value)} rows={3} maxLength={4000} placeholder="Example: Help me plan and review a new software project…" />
+                <div className="agent-form-footer"><span>3–4,000 characters · No tools will execute</span><button className="send-button agent-submit" type="submit" disabled={agentBusy || agentTask.trim().length < 3}>{agentBusy ? <span className="spinner" /> : <Sparkles size={15} />} Create plan</button></div>
+              </form>
+              {agentError && <div className="chat-notice" role="alert">{agentError}</div>}
+              {agentPlan && <div className="plan-result">
+                <div className="plan-title"><div><span className="agent-kicker">TASK PLAN</span><h3>{agentPlan.task}</h3></div><span className={`risk-pill ${agentPlan.risk_level}`}>{agentPlan.risk_level} risk</span></div>
+                <div className="plan-meta"><span>Planner: {agentPlan.planner.replaceAll("_", " ")}</span><span>{agentPlan.execution_enabled ? "Execution enabled" : "Planning only"}</span>{agentPlan.approval_required && <span>Approval checkpoint required</span>}</div>
+                <div className="plan-steps">{agentPlan.steps.map((step, index) => <article className="plan-step" key={step.id}><div className="step-number">{index + 1}</div><div><strong>{step.title}</strong><p>{step.description}</p>{step.approval_required && <span className="approval-note"><ShieldCheck size={12} /> Explicit approval checkpoint</span>}</div><CheckCircle2 size={16} className="step-check" /></article>)}</div>
+                <div className="plan-limitations"><strong>Current limitations</strong>{agentPlan.limitations.map((item) => <p key={item}>• {item}</p>)}</div>
+              </div>}
+              <div className="registry-card"><div className="registry-heading"><strong>Registered capabilities</strong><span>Catalogue only · execution disabled</span></div>
+                {agentTools.map((tool) => <div className="registry-item" key={tool.id}><div><strong>{tool.name}</strong><small>{tool.description}</small><span>{tool.id} · permission: {tool.permission}</span></div><em>{tool.risk_level}</em></div>)}
+                {agentTools.length === 0 && <p className="registry-empty">Tool catalogue will appear when the API is online.</p>}
+              </div>
+              <div className="agent-safety"><ShieldCheck size={16} /><span>Automatic actions are disabled. Local memories are not sent to the model automatically. High-impact tasks remain planning-only.</span></div>
+            </section>
           )}
 
           {notice && view === "memory" && <div className="chat-notice" role="status">{notice}</div>}
           <div className="bottom-note"><Wifi size={16} /><span>Mobile-first interface · Local history stays in this browser profile.</span><CircleHelp size={16} /></div>
-          <footer>MAWA · Multi-purpose AI With Attitude <span>Development build · v0.6.0</span></footer>
+          <footer>MAWA · Multi-purpose AI With Attitude <span>Development build · v0.7.0</span></footer>
         </div>
       </section>
     </main>
