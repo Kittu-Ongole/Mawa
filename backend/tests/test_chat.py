@@ -63,6 +63,8 @@ def test_insecure_provider_url_is_not_accepted(monkeypatch) -> None:
 def test_stream_returns_real_provider_deltas(monkeypatch) -> None:
     configure_provider(monkeypatch)
 
+    original_async_client = httpx.AsyncClient
+
     def handler(request: httpx.Request) -> httpx.Response:
         assert request.url.path == "/v1/chat/completions"
         assert request.headers["Authorization"] == "Bearer test-secret"
@@ -77,7 +79,7 @@ def test_stream_returns_real_provider_deltas(monkeypatch) -> None:
     monkeypatch.setattr(
         model_gateway.httpx,
         "AsyncClient",
-        lambda **kwargs: httpx.AsyncClient(transport=httpx.MockTransport(handler), **kwargs),
+        lambda **kwargs: original_async_client(transport=httpx.MockTransport(handler), **kwargs),
     )
     response = client.post("/api/chat/stream", json={"messages": [{"role": "user", "content": "Hello"}]})
     assert response.status_code == 200
@@ -89,13 +91,15 @@ def test_stream_returns_real_provider_deltas(monkeypatch) -> None:
 def test_provider_http_error_is_sent_as_stream_error(monkeypatch) -> None:
     configure_provider(monkeypatch)
 
+    original_async_client = httpx.AsyncClient
+
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(429, json={"error": "rate limited"})
 
     monkeypatch.setattr(
         model_gateway.httpx,
         "AsyncClient",
-        lambda **kwargs: httpx.AsyncClient(transport=httpx.MockTransport(handler), **kwargs),
+        lambda **kwargs: original_async_client(transport=httpx.MockTransport(handler), **kwargs),
     )
     response = client.post("/api/chat/stream", json={"messages": [{"role": "user", "content": "Hello"}]})
     assert response.status_code == 200
