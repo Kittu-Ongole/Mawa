@@ -88,3 +88,16 @@ Use these labels consistently:
 - **Deprecated** — no longer recommended
 
 Never describe a proposed or experimental feature as production-ready.
+
+
+## 8. Implemented local memory milestone (v0.5)
+
+The first memory implementation uses browser IndexedDB on the current device and browser profile:
+
+- Conversation history can be reopened, searched and deleted.
+- User-authored memory notes can be added and deleted.
+- A delete-all control clears both local stores.
+- Conversation content and memory notes are not sent to the backend merely by being stored.
+- Saved notes are not automatically injected into model prompts; explicit consent and retrieval controls are still future work.
+
+This is local browser persistence, not account sync or encrypted cloud storage. Anyone with access to the same unlocked browser profile may be able to access the data. Clearing browser site data can erase it. Do not store passwords, OTPs, payment details or highly sensitive information. Before multi-user/cloud memory, MAWA must implement authentication, per-user authorization, retention controls, export/deletion workflows and secure storage.
