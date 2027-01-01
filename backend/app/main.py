@@ -1,10 +1,10 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
-from backend.app.model_gateway import get_gateway_status
+from backend.app.model_gateway import ProviderError, generate_chat, get_gateway_status
 from backend.app.schemas import ChatRequest
 
-app = FastAPI(title="MAWA API", version="0.2.0", description="Multi-purpose AI With Attitude — core API")
+app = FastAPI(title="MAWA API", version="0.3.0", description="Multi-purpose AI With Attitude — core API")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
@@ -31,14 +31,23 @@ async def chat(request: ChatRequest) -> dict[str, object]:
     if not status.configured:
         raise HTTPException(status_code=503, detail={
             "code": "model_provider_not_configured",
-            "message": "Set MAWA_MODEL_PROVIDER and MAWA_MODEL_NAME on the server.",
+            "message": "Configure MAWA_MODEL_PROVIDER=openai-compatible, MAWA_MODEL_NAME, MAWA_MODEL_BASE_URL and the server-side MAWA_MODEL_API_KEY.",
         })
-    raise HTTPException(status_code=501, detail={
-        "code": "provider_adapter_unavailable",
-        "message": f"Provider '{status.provider}' is selected, but its adapter is not implemented yet.",
-    })
+    try:
+        answer = await generate_chat([message.model_dump() for message in request.messages])
+    except ProviderError as exc:
+        raise HTTPException(status_code=502, detail={
+            "code": "model_provider_error",
+            "message": str(exc),
+        }) from None
+    return {
+        "status": "ok",
+        "provider": status.provider,
+        "model": status.model,
+        "message": {"role": "assistant", "content": answer},
+    }
 
 
 @app.get("/")
 async def root() -> dict[str, str]:
-    return {"name": "MAWA API", "version": "0.2.0", "docs": "/docs"}
+    return {"name": "MAWA API", "version": "0.3.0", "docs": "/docs"}
