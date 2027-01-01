@@ -177,7 +177,8 @@ export const localMemory = {
   clearAll(): Promise<void> {
     return Promise.all([
       withStore("conversations", "readwrite", (store) => store.clear()),
-      withStore("memories", "readwrite", (store) => store.clear()),\n      withStore("documents", "readwrite", (store) => store.clear()),
+      withStore("memories", "readwrite", (store) => store.clear()),
+      withStore("documents", "readwrite", (store) => store.clear()),
     ]).then(() => undefined);
   },
 };
