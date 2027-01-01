@@ -241,13 +241,10 @@ export default function App() {
         const { value, done } = await reader.read();
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
-        const events = buffer.split("
-
-");
+        const events = buffer.split("\n\n");
         buffer = events.pop() ?? "";
         for (const raw of events) {
-          const line = raw.split("
-").find((part) => part.startsWith("data:"));
+          const line = raw.split("\n").find((part) => part.startsWith("data:"));
           if (!line) continue;
           const payload = JSON.parse(line.slice(5).trim()) as { type: string; content?: string; message?: string };
           if (payload.type === "token" && payload.content) {
