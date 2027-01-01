@@ -258,7 +258,8 @@ export default function App() {
       <aside className={`sidebar ${menuOpen ? "sidebar-open" : ""}`}>
         <div className="brand"><div className="brand-mark"><BrainCircuit size={22} /></div><div><strong>MAWA</strong><small>Intelligence workspace</small></div></div>
         <button className={`nav-item ${view === "assistant" ? "active" : ""}`} onClick={() => setView("assistant")}><MessageSquare size={17} /> Assistant</button>
-        <button className={`nav-item ${view === "memory" ? "active" : ""}`} onClick={() => { setView("memory"); setMenuOpen(false); }}><Database size={17} /> Memory <span className="nav-count">{memories.length}</span></button>\n        <button className={`nav-item ${view === "agents" ? "active" : ""}`} onClick={() => void openAgents()}><ClipboardList size={17} /> Agent Studio</button>
+        <button className={`nav-item ${view === "memory" ? "active" : ""}`} onClick={() => { setView("memory"); setMenuOpen(false); }}><Database size={17} /> Memory <span className="nav-count">{memories.length}</span></button>
+        <button className={`nav-item ${view === "agents" ? "active" : ""}`} onClick={() => void openAgents()}><ClipboardList size={17} /> Agent Studio</button>
         <div className="nav-label">CONVERSATIONS</div>
         <label className="history-search"><Search size={14} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search history…" /></label>
         <div className="history-list">
@@ -299,7 +300,7 @@ export default function App() {
                 <div className="composer-footer"><span>{configured ? "Enter to send · Shift + Enter for a new line" : "Live chat will activate after a model is configured"}</span><button className="send-button" type="submit" disabled={!configured || busy || !draft.trim()} aria-label="Send message">{busy ? <span className="spinner" /> : <Send size={17} />}</button></div>
               </form>
             </div>
-          ) : (
+          ) : view === "memory" ? (
             <section className="memory-panel">
               <div className="memory-heading"><div><h2>MAWA Memory</h2><p>Save useful notes you choose to keep across conversations.</p></div><span className="local-label"><ShieldCheck size={13} /> This device only</span></div>
               <form className="memory-form" onSubmit={saveMemory}>
