@@ -380,7 +380,7 @@ export default function App() {
       if (!answer) setNotice("The provider finished without returning text.");
     } catch (error) {
       setMessages(userMessages);
-      await localMemory.saveConversation({ id: conversationId, title, messages: userMessages, updatedAt: Date.now() }).catch(() => undefined);
+      await localMemory.saveConversation({ id: conversationId, title, messages: userMessages, updatedAt: Date.now(), projectId: conversation.projectId ?? null }).catch(() => undefined);
       setNotice(error instanceof Error ? error.message : "Something went wrong.");
       await refreshLocalData().catch(() => undefined);
     } finally {
