@@ -19,6 +19,7 @@ export type LocalProject = {
   createdAt: number;
   updatedAt: number;
 };
+export type LocalProjectEntry = { id: string; projectId: string; kind: "decision" | "milestone"; title: string; detail: string; status: "open" | "completed"; createdAt: number; updatedAt: number };
 export type LocalDocument = {
   id: string;
   name: string;
@@ -30,7 +31,7 @@ export type LocalDocument = {
 };
 
 const DB_NAME = "mawa-local-memory";
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 
 function makeId(): string {
   return typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -72,7 +73,7 @@ async function requestResult<T>(request: IDBRequest<T>): Promise<T> {
 }
 
 async function withStore<T>(
-  storeName: "conversations" | "memories" | "documents" | "projects",
+  storeName: "conversations" | "memories" | "documents" | "projects" | "projectEntries",
   mode: IDBTransactionMode,
   operation: (store: IDBObjectStore) => IDBRequest<T>,
 ): Promise<T> {
@@ -129,9 +130,9 @@ export function buildProjectContext(project: LocalProject, memories: LocalMemory
   return output.length > budget ? output.slice(0, budget - 1) + "…" : output;
 }
 
-export type ProjectTimelineEvent = { id: string; kind: "conversation" | "memory" | "document"; title: string; detail: string; timestamp: number; resourceId: string };
+export type ProjectTimelineEvent = { id: string; kind: "conversation" | "memory" | "document" | "decision" | "milestone"; title: string; detail: string; timestamp: number; resourceId: string };
 
-export function buildProjectTimeline(project: LocalProject, memories: LocalMemory[], documents: LocalDocument[], conversations: LocalConversation[], query = ""): ProjectTimelineEvent[] {
+export function buildProjectTimeline(project: LocalProject, memories: LocalMemory[], documents: LocalDocument[], conversations: LocalConversation[], query = "", entries: LocalProjectEntry[] = []): ProjectTimelineEvent[] {
   const term = query.trim().toLocaleLowerCase();
   const events: ProjectTimelineEvent[] = [];
   for (const item of conversations.filter((entry) => entry.projectId === project.id)) {
@@ -145,7 +146,7 @@ export function buildProjectTimeline(project: LocalProject, memories: LocalMemor
   for (const item of documents.filter((entry) => entry.projectId === project.id)) {
     events.push({ id: `document:${item.id}`, kind: "document", title: item.name, detail: item.content.slice(0, 220), timestamp: item.importedAt, resourceId: item.id });
   }
-  return events.filter((event) => !term || [event.title, event.detail, event.kind].some((value) => value.toLocaleLowerCase().includes(term))).sort((a, b) => b.timestamp - a.timestamp);
+  for (const item of entries.filter((entry) => entry.projectId === project.id)) events.push({ id: `${item.kind}:${item.id}`, kind: item.kind, title: item.title, detail: `${item.status === "completed" ? "Completed" : "Open"} · ${item.detail}`, timestamp: item.updatedAt, resourceId: item.id });\n  return events.filter((event) => !term || [event.title, event.detail, event.kind].some((value) => value.toLocaleLowerCase().includes(term))).sort((a, b) => b.timestamp - a.timestamp);
 }
 
 export function searchMemories(memories: LocalMemory[], query: string): LocalMemory[] {
@@ -240,7 +241,7 @@ export const localMemory = {
     return withStore("memories", "readwrite", (store) => store.delete(id));
   },
 
-  listProjects(): Promise<LocalProject[]> {
+  listProjectEntries(): Promise<LocalProjectEntry[]> {\n    return withStore("projectEntries", "readonly", (store) => store.getAll()).then((items) => items.sort((a, b) => b.updatedAt - a.updatedAt));\n  },\n\n  addProjectEntry(projectId: string, kind: "decision" | "milestone", title: string, detail: string): Promise<IDBValidKey> {\n    const now = Date.now();\n    const entry: LocalProjectEntry = { id: makeId(), projectId, kind, title: title.trim(), detail: detail.trim(), status: "open", createdAt: now, updatedAt: now };\n    return withStore("projectEntries", "readwrite", (store) => store.add(entry));\n  },\n\n  updateProjectEntry(id: string, changes: Partial<Pick<LocalProjectEntry, "title" | "detail" | "status">>): Promise<void> {\n    return openDatabase().then((db) => new Promise<void>((resolve, reject) => {\n      const transaction = db.transaction("projectEntries", "readwrite");\n      const store = transaction.objectStore("projectEntries");\n      const request = store.get(id);\n      request.onsuccess = () => { if (!request.result) { transaction.abort(); reject(new Error("Project entry not found.")); return; } store.put({ ...request.result, ...changes, updatedAt: Date.now() }); };\n      transaction.oncomplete = () => { db.close(); resolve(); };\n      transaction.onerror = () => { db.close(); reject(transaction.error ?? new Error("Could not update project entry.")); };\n      transaction.onabort = () => { db.close(); };\n    }));\n  },\n\n  deleteProjectEntry(id: string): Promise<undefined> { return withStore("projectEntries", "readwrite", (store) => store.delete(id)); },\n\n  listProjects(): Promise<LocalProject[]> {
     return withStore("projects", "readonly", (store) => store.getAll())
       .then((items) => items.sort((a, b) => b.updatedAt - a.updatedAt));
   },
@@ -253,8 +254,8 @@ export const localMemory = {
 
   deleteProject(id: string): Promise<undefined> {
     return openDatabase().then((db) => new Promise<undefined>((resolve, reject) => {
-      const transaction = db.transaction(["projects", "conversations", "memories", "documents"], "readwrite");
-      for (const storeName of ["conversations", "memories", "documents"] as const) {
+      const transaction = db.transaction(["projects", "conversations", "memories", "documents", "projectEntries"], "readwrite");
+      for (const storeName of ["conversations", "memories", "documents", "projectEntries"] as const) {
         const store = transaction.objectStore(storeName);
         const cursorRequest = store.openCursor();
         cursorRequest.onsuccess = () => {
@@ -309,7 +310,7 @@ export const localMemory = {
       withStore("conversations", "readwrite", (store) => store.clear()),
       withStore("memories", "readwrite", (store) => store.clear()),
       withStore("documents", "readwrite", (store) => store.clear()),
-      withStore("projects", "readwrite", (store) => store.clear()),
+      withStore("projects", "readwrite", (store) => store.clear()),\n      withStore("projectEntries", "readwrite", (store) => store.clear()),
     ]).then(() => undefined);
   },
 };
