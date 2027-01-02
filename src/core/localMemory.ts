@@ -20,6 +20,7 @@ export type LocalProject = {
   updatedAt: number;
 };
 export type LocalProjectEntry = { id: string; projectId: string | null; kind: "decision" | "milestone"; title: string; detail: string; status: "open" | "completed"; createdAt: number; updatedAt: number };
+export type LocalProjectLink = { id: string; sourceProjectId: string; targetProjectId: string; relationship: string; detail: string; createdAt: number };
 export type LocalDocument = {
   id: string;
   name: string;
@@ -31,7 +32,7 @@ export type LocalDocument = {
 };
 
 const DB_NAME = "mawa-local-memory";
-const DB_VERSION = 4;
+const DB_VERSION = 5;
 
 function makeId(): string {
   return typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -62,6 +63,9 @@ function openDatabase(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains("projectEntries")) {
         db.createObjectStore("projectEntries", { keyPath: "id" });
       }
+      if (!db.objectStoreNames.contains("projectLinks")) {
+        db.createObjectStore("projectLinks", { keyPath: "id" });
+      }
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error ?? new Error("Could not open local storage."));
@@ -76,7 +80,7 @@ async function requestResult<T>(request: IDBRequest<T>): Promise<T> {
 }
 
 async function withStore<T>(
-  storeName: "conversations" | "memories" | "documents" | "projects" | "projectEntries",
+  storeName: "conversations" | "memories" | "documents" | "projects" | "projectEntries" | "projectLinks",
   mode: IDBTransactionMode,
   operation: (store: IDBObjectStore) => IDBRequest<T>,
 ): Promise<T> {
@@ -246,6 +250,20 @@ export const localMemory = {
     return withStore("memories", "readwrite", (store) => store.delete(id));
   },
 
+  listProjectLinks(): Promise<LocalProjectLink[]> {
+    return withStore("projectLinks", "readonly", (store) => store.getAll()).then((items) => items.sort((a, b) => b.createdAt - a.createdAt));
+  },
+
+  addProjectLink(sourceProjectId: string, targetProjectId: string, relationship: string, detail: string): Promise<IDBValidKey> {
+    if (!sourceProjectId || !targetProjectId || sourceProjectId === targetProjectId || !relationship.trim()) return Promise.reject(new Error("Choose two different projects and enter a relationship."));
+    const link: LocalProjectLink = { id: makeId(), sourceProjectId, targetProjectId, relationship: relationship.trim(), detail: detail.trim(), createdAt: Date.now() };
+    return withStore("projectLinks", "readwrite", (store) => store.add(link));
+  },
+
+  deleteProjectLink(id: string): Promise<undefined> {
+    return withStore("projectLinks", "readwrite", (store) => store.delete(id));
+  },
+
   listProjectEntries(): Promise<LocalProjectEntry[]> {
     return withStore("projectEntries", "readonly", (store) => store.getAll()).then((items) => items.sort((a, b) => b.updatedAt - a.updatedAt));
   },
@@ -288,7 +306,7 @@ export const localMemory = {
 
   deleteProject(id: string): Promise<undefined> {
     return openDatabase().then((db) => new Promise<undefined>((resolve, reject) => {
-      const transaction = db.transaction(["projects", "conversations", "memories", "documents", "projectEntries"], "readwrite");
+      const transaction = db.transaction(["projects", "conversations", "memories", "documents", "projectEntries", "projectLinks"], "readwrite");
       for (const storeName of ["conversations", "memories", "documents", "projectEntries"] as const) {
         const store = transaction.objectStore(storeName);
         const cursorRequest = store.openCursor();
@@ -300,6 +318,9 @@ export const localMemory = {
           cursor.continue();
         };
       }
+      const links = transaction.objectStore("projectLinks");
+      const linkCursor = links.openCursor();
+      linkCursor.onsuccess = () => { const cursor = linkCursor.result; if (!cursor) return; const link = cursor.value as LocalProjectLink; if (link.sourceProjectId === id || link.targetProjectId === id) cursor.delete(); cursor.continue(); };
       transaction.objectStore("projects").delete(id);
       transaction.oncomplete = () => { db.close(); resolve(undefined); };
       transaction.onerror = () => { db.close(); reject(transaction.error ?? new Error("Could not remove project.")); };
@@ -346,6 +367,7 @@ export const localMemory = {
       withStore("documents", "readwrite", (store) => store.clear()),
       withStore("projects", "readwrite", (store) => store.clear()),
       withStore("projectEntries", "readwrite", (store) => store.clear()),
+      withStore("projectLinks", "readwrite", (store) => store.clear()),
     ]).then(() => undefined);
   },
 };
