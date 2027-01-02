@@ -15,7 +15,11 @@ export default function App() {
   const [modelName, setModelName] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [view, setView] = useState<"assistant" | "memory" | "documents" | "agents" | "projects">("assistant");
-  const [projects, setProjects] = useState<import("./core/localMemory").LocalProject[]>([]);\n  const [projectEntries, setProjectEntries] = useState<LocalProjectEntry[]>([]);\n  const [entryKind, setEntryKind] = useState<"decision" | "milestone">("milestone");\n  const [entryTitle, setEntryTitle] = useState("");\n  const [entryDetail, setEntryDetail] = useState("");
+  const [projects, setProjects] = useState<import("./core/localMemory").LocalProject[]>([]);
+  const [projectEntries, setProjectEntries] = useState<LocalProjectEntry[]>([]);
+  const [entryKind, setEntryKind] = useState<"decision" | "milestone">("milestone");
+  const [entryTitle, setEntryTitle] = useState("");
+  const [entryDetail, setEntryDetail] = useState("");
   const [projectName, setProjectName] = useState("");
   const [projectDescription, setProjectDescription] = useState("");
   const [projectNotice, setProjectNotice] = useState("");
@@ -60,7 +64,8 @@ export default function App() {
     setConversations(savedConversations);
     setMemories(savedMemories);
     setDocuments(savedDocuments);
-    setProjects(savedProjects);\n    setProjectEntries(savedEntries);
+    setProjects(savedProjects);
+    setProjectEntries(savedEntries);
     setStorageReady(true);
   }
 
