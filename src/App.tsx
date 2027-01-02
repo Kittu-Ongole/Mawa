@@ -19,6 +19,8 @@ export default function App() {
   const [projectName, setProjectName] = useState("");
   const [projectDescription, setProjectDescription] = useState("");
   const [projectNotice, setProjectNotice] = useState("");
+  const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
+  const [projectContextPreview, setProjectContextPreview] = useState("");
   const [agentTask, setAgentTask] = useState("");
   const [agentPlan, setAgentPlan] = useState<AgentPlan | null>(null);
   const [agentTools, setAgentTools] = useState<AgentTool[]>([]);
@@ -132,6 +134,32 @@ export default function App() {
       setProjectNotice("Project created on this device.");
       await refreshLocalData();
     } catch (error) { setProjectNotice(error instanceof Error ? error.message : "Could not create project."); }
+  }
+
+  async function assignToProject(storeName: "conversations" | "memories" | "documents", id: string, projectId: string) {
+    try {
+      await localMemory.assignResource(storeName, id, projectId || null);
+      await refreshLocalData();
+      setProjectNotice("Project assignment saved on this device.");
+      setProjectContextPreview("");
+    } catch (error) { setProjectNotice(error instanceof Error ? error.message : "Could not update project assignment."); }
+  }
+
+  function buildActiveProjectContext() {
+    const project = projects.find((item) => item.id === activeProjectId);
+    if (!project) return;
+    const projectMemories = memories.filter((item) => item.projectId === project.id);
+    const projectDocuments = documents.filter((item) => item.projectId === project.id);
+    const projectChats = conversations.filter((item) => item.projectId === project.id);
+    const parts = [`MAWA project context (review before sharing)\nProject: ${project.name}\nDescription: ${project.description || "None"}`];
+    if (projectMemories.length) parts.push(buildMemoryContext(projectMemories, projectMemories.map((item) => item.id)));
+    if (projectDocuments.length) parts.push(buildDocumentContext(projectDocuments, projectDocuments.map((item) => item.id)));
+    if (projectChats.length) {
+      const chatText = projectChats.slice(0, 5).map((chat) => `Conversation: ${chat.title}\n${chat.messages.slice(-4).map((message) => `${message.role}: ${message.content}`).join("\n")}`).join("\n\n");
+      parts.push(`Selected project conversation excerpts:\n${chatText}`);
+    }
+    setProjectContextPreview(parts.join("\n\n").slice(0, 12000));
+    setProjectNotice("Project context assembled locally. Nothing has been sent to a model.");
   }
 
   async function removeProject(id: string) {
@@ -380,7 +408,7 @@ export default function App() {
           {filteredConversations.length === 0 ? <span className="history-empty">{search ? "No matches found" : "Your chats will appear here"}</span> : filteredConversations.slice(0, 30).map((conversation) => (
             <div className={`history-item ${activeId === conversation.id ? "selected" : ""}`} key={conversation.id}>
               <button onClick={() => openConversation(conversation)} title={conversation.title}>{conversation.title}</button>
-              <button className="history-delete" onClick={() => void removeConversation(conversation.id)} aria-label="Delete conversation"><Trash2 size={13} /></button>
+              <select className="history-project-select" aria-label={`Assign ${conversation.title} to project`} value={conversation.projectId ?? ""} onChange={(event) => void assignToProject("conversations", conversation.id, event.target.value)}><option value="">No project</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select><button className="history-delete" onClick={() => void removeConversation(conversation.id)} aria-label="Delete conversation"><Trash2 size={13} /></button>
             </div>
           ))}
         </div>
@@ -408,7 +436,7 @@ export default function App() {
                 <button className="send-button" type="submit" disabled={!projectName.trim()}><Plus size={16} /> Create project</button>
               </form>
               <p className="privacy-hint">Projects are stored in this browser's IndexedDB. This milestone creates project spaces but does not yet automatically move existing chats, memories or documents into them.</p>
-              <div className="project-list">{projects.length === 0 ? <div className="memory-empty"><Database size={25} /><strong>No projects yet</strong><span>Create a project to start organizing work.</span></div> : projects.map((project) => <article className="project-card" key={project.id}><div><strong>{project.name}</strong><p>{project.description || "No description added."}</p><time>Created {new Date(project.createdAt).toLocaleString()}</time></div><button type="button" onClick={() => void removeProject(project.id)}><Trash2 size={14} /> Remove</button></article>)}</div>
+              <div className="project-list">{projects.length === 0 ? <div className="memory-empty"><Database size={25} /><strong>No projects yet</strong><span>Create a project to start organizing work.</span></div> : projects.map((project) => <article className={`project-card ${activeProjectId === project.id ? "project-active" : ""}`} key={project.id}><div><strong>{project.name}</strong><p>{project.description || "No description added."}</p><time>{conversations.filter((item) => item.projectId === project.id).length} chats · {memories.filter((item) => item.projectId === project.id).length} notes · {documents.filter((item) => item.projectId === project.id).length} documents</time></div><div className="project-actions"><button type="button" onClick={() => { setActiveProjectId(project.id); setProjectContextPreview(""); }}>Open workspace</button><button type="button" onClick={() => void removeProject(project.id)}><Trash2 size={14} /> Remove</button></div></article>)}</div>{activeProjectId && projects.some((item) => item.id === activeProjectId) && <section className="context-preview project-context"><div><strong>{projects.find((item) => item.id === activeProjectId)?.name} · Project context</strong><span>Local project resources only</span></div><p>Assign chats, memories and documents from their respective Knowledge and Memory screens. Only items assigned to this project are included below.</p><button type="button" className="send-button context-build" onClick={buildActiveProjectContext}>Build unified context preview</button>{projectContextPreview && <textarea readOnly value={projectContextPreview} rows={12} aria-label="Unified project context preview" />}</section>}
               {projectNotice && <div className="chat-notice" role="status">{projectNotice}</div>}
             </section>
           ) : view === "assistant" ? (
@@ -441,7 +469,7 @@ export default function App() {
                 <div className="memory-selection-bar"><span>{selectedDocumentIds.length} selected · up to 20 documents</span><button type="button" className="send-button context-build" onClick={previewSelectedDocuments} disabled={!selectedDocumentIds.length}>Build source context</button></div>
               </div>
               <div className="document-list">
-                {documents.length === 0 ? <div className="memory-empty"><FileText size={25} /><strong>No documents yet</strong><span>Import a TXT or Markdown file to start your knowledge library.</span></div> : filteredDocuments.length === 0 ? <div className="memory-empty"><Search size={22} /><strong>No matching documents</strong><span>Try another filename or phrase.</span></div> : filteredDocuments.map((document) => <article className={`document-item ${selectedDocumentIds.includes(document.id) ? "memory-selected" : ""}`} key={document.id}><label className="memory-pick"><input type="checkbox" checked={selectedDocumentIds.includes(document.id)} onChange={() => toggleDocumentSelection(document.id)} /><span>Select source</span></label><div className="document-title"><FileText size={16} /><strong>{document.name}</strong></div><p>{document.content.slice(0, 220)}{document.content.length > 220 ? "…" : ""}</p><div className="document-meta"><span>{(document.size / 1024).toFixed(1)} KB</span><time>{new Date(document.importedAt).toLocaleString()}</time><button type="button" onClick={() => void removeDocument(document.id)}><Trash2 size={13} /> Remove</button></div></article>)}
+                {documents.length === 0 ? <div className="memory-empty"><FileText size={25} /><strong>No documents yet</strong><span>Import a TXT or Markdown file to start your knowledge library.</span></div> : filteredDocuments.length === 0 ? <div className="memory-empty"><Search size={22} /><strong>No matching documents</strong><span>Try another filename or phrase.</span></div> : filteredDocuments.map((document) => <article className={`document-item ${selectedDocumentIds.includes(document.id) ? "memory-selected" : ""}`} key={document.id}><label className="memory-pick"><input type="checkbox" checked={selectedDocumentIds.includes(document.id)} onChange={() => toggleDocumentSelection(document.id)} /><span>Select source</span></label><div className="document-title"><FileText size={16} /><strong>{document.name}</strong></div><p>{document.content.slice(0, 220)}{document.content.length > 220 ? "…" : ""}</p><label className="project-assign">Project <select value={document.projectId ?? ""} onChange={(event) => void assignToProject("documents", document.id, event.target.value)}><option value="">Unassigned</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label><div className="document-meta"><span>{(document.size / 1024).toFixed(1)} KB</span><time>{new Date(document.importedAt).toLocaleString()}</time><button type="button" onClick={() => void removeDocument(document.id)}><Trash2 size={13} /> Remove</button></div></article>)}
               </div>
               {documentContextPreview && <section className="context-preview"><div><strong>Source context preview</strong><span>Local only · Not sent automatically</span></div><textarea readOnly value={documentContextPreview} rows={9} aria-label="Selected document context preview" /><p>Review source labels and excerpts before sharing. Preview is limited to 20 documents and 8,000 characters.</p></section>}
               {documentNotice && <div className="chat-notice" role="status">{documentNotice}</div>}
@@ -459,16 +487,16 @@ export default function App() {
                 <div className="memory-selection-bar"><span>{selectedMemoryIds.length} selected · up to 20 notes per preview</span><button type="button" className="send-button context-build" onClick={previewSelectedMemoryContext} disabled={selectedMemoryIds.length === 0}>Build context preview</button></div>
               </div>
               <div className="memory-list">
-                {memories.length === 0 ? <div className="memory-empty"><Database size={25} /><strong>No saved memories yet</strong><span>Only notes you add here will be stored.</span></div> : filteredMemories.length === 0 ? <div className="memory-empty"><Search size={22} /><strong>No matching notes</strong><span>Try a different search phrase.</span></div> : filteredMemories.map((memory) => <article className={`memory-item ${selectedMemoryIds.includes(memory.id) ? "memory-selected" : ""}`} key={memory.id}><label className="memory-pick"><input type="checkbox" checked={selectedMemoryIds.includes(memory.id)} onChange={() => toggleMemorySelection(memory.id)} /><span>Select for context</span></label><p>{memory.content}</p><div><time>{new Date(memory.createdAt).toLocaleString()}</time><button onClick={() => void removeMemory(memory.id)} aria-label="Delete memory"><Trash2 size={14} /> Delete</button></div></article>)}
+                {memories.length === 0 ? <div className="memory-empty"><Database size={25} /><strong>No saved memories yet</strong><span>Only notes you add here will be stored.</span></div> : filteredMemories.length === 0 ? <div className="memory-empty"><Search size={22} /><strong>No matching notes</strong><span>Try a different search phrase.</span></div> : filteredMemories.map((memory) => <article className={`memory-item ${selectedMemoryIds.includes(memory.id) ? "memory-selected" : ""}`} key={memory.id}><label className="memory-pick"><input type="checkbox" checked={selectedMemoryIds.includes(memory.id)} onChange={() => toggleMemorySelection(memory.id)} /><span>Select for context</span></label><p>{memory.content}</p><label className="project-assign">Project <select value={memory.projectId ?? ""} onChange={(event) => void assignToProject("memories", memory.id, event.target.value)}><option value="">Unassigned</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label><div><time>{new Date(memory.createdAt).toLocaleString()}</time><button onClick={() => void removeMemory(memory.id)} aria-label="Delete memory"><Trash2 size={14} /> Delete</button></div></article>)}
               </div>
               {contextPreview && <section className="context-preview"><div><strong>Context preview</strong><span>Local preview only · Not sent automatically</span></div><textarea readOnly value={contextPreview} rows={8} aria-label="Selected memory context preview" /><p>Review this text before copying it into a conversation. Preview is limited to 20 notes and 8,000 characters.</p></section>}
-              <button className="clear-data" onClick={() => void clearLocalData()}><Trash2 size={15} /> Delete all local conversations, memories and documents</button>
+              <button className="clear-data" onClick={() => void clearLocalData()}><Trash2 size={15} /> Delete all local conversations, memories, documents and projects</button>
             </section>
           ) : (
             <section className="agent-panel">
               <div className="agent-heading">
                 <div><span className="agent-kicker">MAWA AUTONOMY LAYER</span><h2>Agent Studio</h2><p>Turn a goal into a transparent plan. This version plans only; it does not run tools.</p></div>
-                <span className="agent-version">v0.9 document intelligence</span>
+                <span className="agent-version">v1.1 project intelligence</span>
               </div>
               <div className="intelligence-card">
                 <div className="intelligence-title"><BrainCircuit size={18} /><strong>Intelligence Core</strong><span className={intelligence?.ready ? "core-state ready" : "core-state"}>{intelligence?.ready ? "Provider connected" : "Local foundation"}</span></div>
@@ -499,7 +527,7 @@ export default function App() {
 
           {notice && view === "memory" && <div className="chat-notice" role="status">{notice}</div>}
           <div className="bottom-note"><Wifi size={16} /><span>Mobile-first interface · Local history stays in this browser profile.</span><CircleHelp size={16} /></div>
-          <footer>MAWA · Multi-purpose AI With Attitude <span>Development build · v1.0.0</span></footer>
+          <footer>MAWA · Multi-purpose AI With Attitude <span>Development build · v1.1.0</span></footer>
         </div>
       </section>
     </main>
