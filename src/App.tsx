@@ -21,6 +21,7 @@ export default function App() {
   const [projectNotice, setProjectNotice] = useState("");
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
   const [projectContextPreview, setProjectContextPreview] = useState("");
+  const [contextBudget, setContextBudget] = useState(8000);
   const [agentTask, setAgentTask] = useState("");
   const [agentPlan, setAgentPlan] = useState<AgentPlan | null>(null);
   const [agentTools, setAgentTools] = useState<AgentTool[]>([]);
@@ -149,7 +150,7 @@ export default function App() {
     const project = projects.find((item) => item.id === activeProjectId);
     if (!project) return;
     const latestQuery = [...messages].reverse().find((message) => message.role === "user")?.content ?? "";
-    setProjectContextPreview(buildProjectContext(project, memories, documents, conversations, latestQuery, 12000));
+    setProjectContextPreview(buildProjectContext(project, memories, documents, conversations, latestQuery, contextBudget));
     setProjectNotice("Project context assembled locally. Nothing has been sent to a model.");
   }
 
@@ -427,7 +428,7 @@ export default function App() {
                 <button className="send-button" type="submit" disabled={!projectName.trim()}><Plus size={16} /> Create project</button>
               </form>
               <p className="privacy-hint">Projects are stored in this browser's IndexedDB. This milestone creates project spaces but does not yet automatically move existing chats, memories or documents into them.</p>
-              <div className="project-list">{projects.length === 0 ? <div className="memory-empty"><Database size={25} /><strong>No projects yet</strong><span>Create a project to start organizing work.</span></div> : projects.map((project) => <article className={`project-card ${activeProjectId === project.id ? "project-active" : ""}`} key={project.id}><div><strong>{project.name}</strong><p>{project.description || "No description added."}</p><time>{conversations.filter((item) => item.projectId === project.id).length} chats · {memories.filter((item) => item.projectId === project.id).length} notes · {documents.filter((item) => item.projectId === project.id).length} documents</time></div><div className="project-actions"><button type="button" onClick={() => { setActiveProjectId(project.id); setProjectContextPreview(""); }}>Open workspace</button><button type="button" onClick={() => void removeProject(project.id)}><Trash2 size={14} /> Remove</button></div></article>)}</div>{activeProjectId && projects.some((item) => item.id === activeProjectId) && <section className="context-preview project-context"><div><strong>{projects.find((item) => item.id === activeProjectId)?.name} · Project context</strong><span>Local project resources only</span></div><p>Assign chats, memories and documents from their respective Knowledge and Memory screens. Only items assigned to this project are included below.</p><button type="button" className="send-button context-build" onClick={buildActiveProjectContext}>Build unified context preview</button>{projectContextPreview && <textarea readOnly value={projectContextPreview} rows={12} aria-label="Unified project context preview" />}</section>}
+              <div className="project-list">{projects.length === 0 ? <div className="memory-empty"><Database size={25} /><strong>No projects yet</strong><span>Create a project to start organizing work.</span></div> : projects.map((project) => <article className={`project-card ${activeProjectId === project.id ? "project-active" : ""}`} key={project.id}><div><strong>{project.name}</strong><p>{project.description || "No description added."}</p><time>{conversations.filter((item) => item.projectId === project.id).length} chats · {memories.filter((item) => item.projectId === project.id).length} notes · {documents.filter((item) => item.projectId === project.id).length} documents</time></div><div className="project-actions"><button type="button" onClick={() => { setActiveProjectId(project.id); setProjectContextPreview(""); }}>Open workspace</button><button type="button" onClick={() => void removeProject(project.id)}><Trash2 size={14} /> Remove</button></div></article>)}</div>{activeProjectId && projects.some((item) => item.id === activeProjectId) && <section className="context-preview project-context"><div><strong>{projects.find((item) => item.id === activeProjectId)?.name} · Project context</strong><span>Local project resources only</span></div><p>Assign chats, memories and documents from their respective Knowledge and Memory screens. Only items assigned to this project are included below.</p><div className="project-context-controls"><label>Context budget <select value={contextBudget} onChange={(event) => { setContextBudget(Number(event.target.value)); setProjectContextPreview(""); }}><option value={2000}>2,000 characters · compact</option><option value={4000}>4,000 characters · balanced</option><option value={8000}>8,000 characters · detailed</option><option value={12000}>12,000 characters · extended</option></select></label><button type="button" className="send-button context-build" onClick={buildActiveProjectContext}>Build unified context preview</button></div>{projectContextPreview && <textarea readOnly value={projectContextPreview} rows={12} aria-label="Unified project context preview" />}</section>}
               {projectNotice && <div className="chat-notice" role="status">{projectNotice}</div>}
             </section>
           ) : view === "assistant" ? (
@@ -487,7 +488,7 @@ export default function App() {
             <section className="agent-panel">
               <div className="agent-heading">
                 <div><span className="agent-kicker">MAWA AUTONOMY LAYER</span><h2>Agent Studio</h2><p>Turn a goal into a transparent plan. This version plans only; it does not run tools.</p></div>
-                <span className="agent-version">v1.1 project intelligence</span>
+                <span className="agent-version">v1.3 context intelligence</span>
               </div>
               <div className="intelligence-card">
                 <div className="intelligence-title"><BrainCircuit size={18} /><strong>Intelligence Core</strong><span className={intelligence?.ready ? "core-state ready" : "core-state"}>{intelligence?.ready ? "Provider connected" : "Local foundation"}</span></div>
@@ -518,7 +519,7 @@ export default function App() {
 
           {notice && view === "memory" && <div className="chat-notice" role="status">{notice}</div>}
           <div className="bottom-note"><Wifi size={16} /><span>Mobile-first interface · Local history stays in this browser profile.</span><CircleHelp size={16} /></div>
-          <footer>MAWA · Multi-purpose AI With Attitude <span>Development build · v1.1.0</span></footer>
+          <footer>MAWA · Multi-purpose AI With Attitude <span>Development build · v1.3.0</span></footer>
         </div>
       </section>
     </main>
