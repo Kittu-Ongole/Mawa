@@ -1,6 +1,6 @@
 import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { BrainCircuit, CheckCircle2, ChevronRight, CircleHelp, ClipboardList, Database, FileText, Menu, MessageSquare, Plus, Search, Send, ShieldCheck, Sparkles, Trash2, Upload, Wifi } from "lucide-react";
-import { buildDocumentContext, buildMemoryContext, localMemory, searchDocuments, searchMemories, type LocalConversation, type LocalDocument, type LocalMemory, type LocalMessage } from "./core/localMemory";
+import { buildDocumentContext, buildMemoryContext, buildProjectContext, localMemory, searchDocuments, searchMemories, type LocalConversation, type LocalDocument, type LocalMemory, type LocalMessage } from "./core/localMemory";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
 type Health = { status: string; service: string };
@@ -148,17 +148,8 @@ export default function App() {
   function buildActiveProjectContext() {
     const project = projects.find((item) => item.id === activeProjectId);
     if (!project) return;
-    const projectMemories = memories.filter((item) => item.projectId === project.id);
-    const projectDocuments = documents.filter((item) => item.projectId === project.id);
-    const projectChats = conversations.filter((item) => item.projectId === project.id);
-    const parts = [`MAWA project context (review before sharing)\nProject: ${project.name}\nDescription: ${project.description || "None"}`];
-    if (projectMemories.length) parts.push(buildMemoryContext(projectMemories, projectMemories.map((item) => item.id)));
-    if (projectDocuments.length) parts.push(buildDocumentContext(projectDocuments, projectDocuments.map((item) => item.id)));
-    if (projectChats.length) {
-      const chatText = projectChats.slice(0, 5).map((chat) => `Conversation: ${chat.title}\n${chat.messages.slice(-4).map((message) => `${message.role}: ${message.content}`).join("\n")}`).join("\n\n");
-      parts.push(`Selected project conversation excerpts:\n${chatText}`);
-    }
-    setProjectContextPreview(parts.join("\n\n").slice(0, 12000));
+    const latestQuery = [...messages].reverse().find((message) => message.role === "user")?.content ?? "";
+    setProjectContextPreview(buildProjectContext(project, memories, documents, conversations, latestQuery, 12000));\n\n").slice(0, 12000));
     setProjectNotice("Project context assembled locally. Nothing has been sent to a model.");
   }
 
@@ -327,7 +318,7 @@ export default function App() {
     if (!text || busy || !configured) return;
     const userMessages: LocalMessage[] = [...messages, { role: "user", content: text }];
     const conversation = activeId
-      ? conversations.find((item) => item.id === activeId) ?? localMemory.newConversation(userMessages)
+      ? conversations.find((item) => item.id === activeId) ?? localMemory.newConversation(userMessages, activeProjectId)
       : localMemory.newConversation(userMessages);
     const conversationId = conversation.id;
     const title = conversation.messages.length ? conversation.title : text.slice(0, 56);
@@ -337,7 +328,7 @@ export default function App() {
     setBusy(true);
     setNotice("");
     try {
-      await localMemory.saveConversation({ id: conversationId, title, messages: userMessages, updatedAt: Date.now() });
+      await localMemory.saveConversation({ id: conversationId, title, messages: userMessages, updatedAt: Date.now(), projectId: conversation.projectId ?? activeProjectId });
       await refreshLocalData();
       const response = await fetch(`${API_BASE}/api/chat/stream`, {
         method: "POST",
@@ -380,7 +371,7 @@ export default function App() {
         ? [...userMessages, { role: "assistant" as const, content: answer }]
         : userMessages;
       setMessages(finalMessages);
-      await localMemory.saveConversation({ id: conversationId, title, messages: finalMessages, updatedAt: Date.now() });
+      await localMemory.saveConversation({ id: conversationId, title, messages: finalMessages, updatedAt: Date.now(), projectId: conversation.projectId ?? activeProjectId });
       await refreshLocalData();
       if (!answer) setNotice("The provider finished without returning text.");
     } catch (error) {
@@ -442,7 +433,7 @@ export default function App() {
           ) : view === "assistant" ? (
             <div className="chat-panel">
               <div className="chat-panel-head">
-                <div><strong><Sparkles size={16} /> MAWA Assistant</strong><small>{configured ? `Connected · ${modelName ?? "Configured model"}` : "Model connection not configured"} · {storageReady ? "History saved locally" : "Checking local storage"}</small></div>
+                <div><strong><Sparkles size={16} /> MAWA Assistant</strong><small>{configured ? `Connected · ${modelName ?? "Configured model"}` : "Model connection not configured"} · {storageReady ? "History saved locally" : "Checking local storage"}</small></div><select className="history-project-select" aria-label="Project for new conversations" value={activeProjectId ?? ""} onChange={(event) => { setActiveProjectId(event.target.value || null); setProjectContextPreview(""); }}><option value="">No active project</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select>
                 <button className="new-chat" type="button" onClick={startNewChat} disabled={busy}><Plus size={15} /> New chat</button>
               </div>
               <div className="messages" ref={scrollRef}>
