@@ -60,6 +60,7 @@ export default function App() {
       localMemory.listMemories(),
       localMemory.listDocuments(),
       localMemory.listProjects(),
+      localMemory.listProjectEntries(),
     ]);
     setConversations(savedConversations);
     setMemories(savedMemories);
