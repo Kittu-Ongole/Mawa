@@ -150,7 +150,8 @@ export function buildProjectTimeline(project: LocalProject, memories: LocalMemor
   for (const item of documents.filter((entry) => entry.projectId === project.id)) {
     events.push({ id: `document:${item.id}`, kind: "document", title: item.name, detail: item.content.slice(0, 220), timestamp: item.importedAt, resourceId: item.id });
   }
-  for (const item of entries.filter((entry) => entry.projectId === project.id)) events.push({ id: `${item.kind}:${item.id}`, kind: item.kind, title: item.title, detail: `${item.status === "completed" ? "Completed" : "Open"} · ${item.detail}`, timestamp: item.updatedAt, resourceId: item.id });\n  return events.filter((event) => !term || [event.title, event.detail, event.kind].some((value) => value.toLocaleLowerCase().includes(term))).sort((a, b) => b.timestamp - a.timestamp);
+  for (const item of entries.filter((entry) => entry.projectId === project.id)) events.push({ id: `${item.kind}:${item.id}`, kind: item.kind, title: item.title, detail: `${item.status === "completed" ? "Completed" : "Open"} · ${item.detail}`, timestamp: item.updatedAt, resourceId: item.id });
+  return events.filter((event) => !term || [event.title, event.detail, event.kind].some((value) => value.toLocaleLowerCase().includes(term))).sort((a, b) => b.timestamp - a.timestamp);
 }
 
 export function searchMemories(memories: LocalMemory[], query: string): LocalMemory[] {
