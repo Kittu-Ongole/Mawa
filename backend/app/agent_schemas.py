@@ -25,6 +25,10 @@ class PlanStep(BaseModel):
     status: Literal["pending"] = "pending"
     suggested_tool: str | None = None
     approval_required: bool = False
+    dependencies: list[str] = Field(default_factory=list)
+    priority: Literal["high", "normal", "low"] = "normal"
+    estimated_effort: Literal["small", "medium", "large"] = "medium"
+    verification_criteria: list[str] = Field(default_factory=list)
 
 
 class AgentPlanResponse(BaseModel):
