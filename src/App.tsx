@@ -328,7 +328,7 @@ export default function App() {
     setBusy(true);
     setNotice("");
     try {
-      await localMemory.saveConversation({ id: conversationId, title, messages: userMessages, updatedAt: Date.now(), projectId: conversation.projectId ?? activeProjectId });
+      await localMemory.saveConversation({ id: conversationId, title, messages: userMessages, updatedAt: Date.now(), projectId: conversation.projectId ?? null });
       await refreshLocalData();
       const response = await fetch(`${API_BASE}/api/chat/stream`, {
         method: "POST",
@@ -371,7 +371,7 @@ export default function App() {
         ? [...userMessages, { role: "assistant" as const, content: answer }]
         : userMessages;
       setMessages(finalMessages);
-      await localMemory.saveConversation({ id: conversationId, title, messages: finalMessages, updatedAt: Date.now(), projectId: conversation.projectId ?? activeProjectId });
+      await localMemory.saveConversation({ id: conversationId, title, messages: finalMessages, updatedAt: Date.now(), projectId: conversation.projectId ?? null });
       await refreshLocalData();
       if (!answer) setNotice("The provider finished without returning text.");
     } catch (error) {
