@@ -1,6 +1,6 @@
 import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { BrainCircuit, CheckCircle2, ChevronRight, CircleHelp, ClipboardList, Database, FileText, Menu, MessageSquare, Plus, Search, Send, ShieldCheck, Sparkles, Trash2, Upload, Wifi } from "lucide-react";
-import { buildDocumentContext, buildMemoryContext, buildProjectContext, buildProjectTimeline, localMemory, searchDocuments, searchMemories, type LocalConversation, type LocalDocument, type LocalMemory, type LocalMessage, type LocalProjectEntry } from "./core/localMemory";
+import { buildDocumentContext, buildMemoryContext, buildProjectContext, buildProjectTimeline, localMemory, searchDocuments, searchMemories, type LocalConversation, type LocalDocument, type LocalMemory, type LocalMessage, type LocalProjectEntry, type LocalProjectLink } from "./core/localMemory";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
 type Health = { status: string; service: string };
@@ -17,6 +17,10 @@ export default function App() {
   const [view, setView] = useState<"assistant" | "memory" | "documents" | "agents" | "projects">("assistant");
   const [projects, setProjects] = useState<import("./core/localMemory").LocalProject[]>([]);
   const [projectEntries, setProjectEntries] = useState<LocalProjectEntry[]>([]);
+  const [projectLinks, setProjectLinks] = useState<LocalProjectLink[]>([]);
+  const [linkTargetId, setLinkTargetId] = useState("");
+  const [linkRelationship, setLinkRelationship] = useState("");
+  const [linkDetail, setLinkDetail] = useState("");
   const [entryKind, setEntryKind] = useState<"decision" | "milestone">("milestone");
   const [entryTitle, setEntryTitle] = useState("");
   const [entryDetail, setEntryDetail] = useState("");
@@ -55,18 +59,20 @@ export default function App() {
   const scrollRef = useRef<HTMLDivElement>(null);
 
   async function refreshLocalData() {
-    const [savedConversations, savedMemories, savedDocuments, savedProjects, savedEntries] = await Promise.all([
+    const [savedConversations, savedMemories, savedDocuments, savedProjects, savedEntries, savedLinks] = await Promise.all([
       localMemory.listConversations(),
       localMemory.listMemories(),
       localMemory.listDocuments(),
       localMemory.listProjects(),
       localMemory.listProjectEntries(),
+      localMemory.listProjectLinks(),
     ]);
     setConversations(savedConversations);
     setMemories(savedMemories);
     setDocuments(savedDocuments);
     setProjects(savedProjects);
     setProjectEntries(savedEntries);
+    setProjectLinks(savedLinks);
     setStorageReady(true);
   }
 
@@ -144,6 +150,18 @@ export default function App() {
       setProjectNotice("Project created on this device.");
       await refreshLocalData();
     } catch (error) { setProjectNotice(error instanceof Error ? error.message : "Could not create project."); }
+  }
+
+  async function createProjectLink(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!activeProjectId || !linkTargetId || !linkRelationship.trim()) return;
+    try { await localMemory.addProjectLink(activeProjectId, linkTargetId, linkRelationship, linkDetail); setLinkTargetId(""); setLinkRelationship(""); setLinkDetail(""); await refreshLocalData(); setProjectNotice("Project relationship saved locally."); }
+    catch (error) { setProjectNotice(error instanceof Error ? error.message : "Could not save relationship."); }
+  }
+
+  async function deleteProjectLink(id: string) {
+    try { await localMemory.deleteProjectLink(id); await refreshLocalData(); setProjectNotice("Project relationship removed."); }
+    catch (error) { setProjectNotice(error instanceof Error ? error.message : "Could not remove relationship."); }
   }
 
   async function createProjectEntry(event: FormEvent<HTMLFormElement>) {
@@ -459,6 +477,7 @@ export default function App() {
               </form>
               <p className="privacy-hint">Projects are stored in this browser's IndexedDB. This milestone creates project spaces but does not yet automatically move existing chats, memories or documents into them.</p>
               <div className="project-list">{projects.length === 0 ? <div className="memory-empty"><Database size={25} /><strong>No projects yet</strong><span>Create a project to start organizing work.</span></div> : projects.map((project) => <article className={`project-card ${activeProjectId === project.id ? "project-active" : ""}`} key={project.id}><div><strong>{project.name}</strong><p>{project.description || "No description added."}</p><time>{conversations.filter((item) => item.projectId === project.id).length} chats · {memories.filter((item) => item.projectId === project.id).length} notes · {documents.filter((item) => item.projectId === project.id).length} documents · {projectEntries.filter((item) => item.projectId === project.id).length} records</time></div><div className="project-actions"><button type="button" onClick={() => { setActiveProjectId(project.id); setProjectContextPreview(""); }}>Open workspace</button><button type="button" onClick={() => void removeProject(project.id)}><Trash2 size={14} /> Remove</button></div></article>)}</div>{activeProjectId && projects.some((item) => item.id === activeProjectId) && <section className="project-timeline"><div className="timeline-heading"><div><strong>Project activity</strong><span>{projectTimeline.length} matching events · newest first</span></div><label><Search size={13} /><input value={timelineSearch} onChange={(event) => setTimelineSearch(event.target.value)} placeholder="Search project history…" aria-label="Search project activity" /></label></div>{projectTimeline.length === 0 ? <p className="timeline-empty">No matching activity yet. Assign conversations, memories or documents, or add a decision or milestone below.</p> : <div className="timeline-list">{projectTimeline.slice(0, 50).map((event) => <article className="timeline-event" key={event.id}><span className={`timeline-marker ${event.kind}`} /><div><div className="timeline-event-title"><strong>{event.title}</strong><span>{event.kind}</span></div><p>{event.detail}</p><time>{new Date(event.timestamp).toLocaleString()}</time></div></article>)}</div>}<p className="timeline-footnote">Timeline entries are built from saved local records. Conversation snippets are extractive previews, not AI-generated summaries or verified decisions.</p></section>} {activeProjectId && projects.some((item) => item.id === activeProjectId) && <section className="project-records"><div className="timeline-heading"><div><strong>Decisions & milestones</strong><span>Explicitly recorded project knowledge</span></div></div><form className="project-record-form" onSubmit={createProjectEntry}><select value={entryKind} onChange={(event) => setEntryKind(event.target.value as "decision" | "milestone")} aria-label="Entry type"><option value="milestone">Milestone</option><option value="decision">Decision</option></select><input value={entryTitle} onChange={(event) => setEntryTitle(event.target.value)} maxLength={120} placeholder="Short title" aria-label="Decision or milestone title" required /><textarea value={entryDetail} onChange={(event) => setEntryDetail(event.target.value)} rows={2} maxLength={1000} placeholder="Details or reason (optional)" aria-label="Entry details" /><button className="send-button" type="submit" disabled={!entryTitle.trim()}><Plus size={14} /> Add entry</button></form><div className="project-record-list">{projectEntries.filter((entry) => entry.projectId === activeProjectId).length === 0 ? <p className="timeline-empty">No decisions or milestones recorded yet.</p> : projectEntries.filter((entry) => entry.projectId === activeProjectId).map((entry) => <article className="project-record" key={entry.id}><div><span>{entry.kind} · {entry.status}</span><strong>{entry.title}</strong>{entry.detail && <p>{entry.detail}</p>}</div><div className="project-record-actions"><button type="button" onClick={() => void toggleProjectEntry(entry)}>{entry.status === "completed" ? "Reopen" : "Complete"}</button><button type="button" aria-label={`Delete ${entry.title}`} onClick={() => void deleteProjectEntry(entry.id)}><Trash2 size={13} /></button></div></article>)}</div><p className="timeline-footnote">Entries are user-authored and stored locally on this device. MAWA does not infer or auto-approve decisions.</p></section>} {activeProjectId && projects.some((item) => item.id === activeProjectId) && <section className="context-preview project-context"><div><strong>{projects.find((item) => item.id === activeProjectId)?.name} · Project context</strong><span>Local project resources only</span></div><p>Assign chats, memories and documents from their respective Knowledge and Memory screens. Only items assigned to this project are included below.</p><div className="project-context-controls"><label>Context budget <select value={contextBudget} onChange={(event) => { setContextBudget(Number(event.target.value)); setProjectContextPreview(""); }}><option value={2000}>2,000 characters · compact</option><option value={4000}>4,000 characters · balanced</option><option value={8000}>8,000 characters · detailed</option><option value={12000}>12,000 characters · extended</option></select></label><button type="button" className="send-button context-build" onClick={buildActiveProjectContext}>Build unified context preview</button></div>{projectContextPreview && <textarea readOnly value={projectContextPreview} rows={12} aria-label="Unified project context preview" />}</section>}
+              {activeProjectId && projects.some((item) => item.id === activeProjectId) && <section className="project-records"><div className="timeline-heading"><div><strong>Knowledge Graph · Project relationships</strong><span>Explicit links you create · no automatic inference</span></div></div><form className="project-record-form" onSubmit={createProjectLink}><select value={linkTargetId} onChange={(event) => setLinkTargetId(event.target.value)} aria-label="Related project" required><option value="">Choose related project</option>{projects.filter((project) => project.id !== activeProjectId).map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select><input value={linkRelationship} onChange={(event) => setLinkRelationship(event.target.value)} maxLength={100} placeholder="Relationship (e.g. depends on)" aria-label="Relationship" required /><textarea value={linkDetail} onChange={(event) => setLinkDetail(event.target.value)} rows={2} maxLength={500} placeholder="Why are these projects related? (optional)" aria-label="Relationship explanation" /><button className="send-button" type="submit" disabled={!linkTargetId || !linkRelationship.trim()}><Plus size={14} /> Link projects</button></form><div className="project-record-list">{projectLinks.filter((link) => link.sourceProjectId === activeProjectId || link.targetProjectId === activeProjectId).length === 0 ? <p className="timeline-empty">No relationships recorded for this project.</p> : projectLinks.filter((link) => link.sourceProjectId === activeProjectId || link.targetProjectId === activeProjectId).map((link) => { const outgoing = link.sourceProjectId === activeProjectId; const otherId = outgoing ? link.targetProjectId : link.sourceProjectId; const other = projects.find((project) => project.id === otherId); return <article className="project-record" key={link.id}><div><span>{outgoing ? "Outgoing relationship" : "Incoming relationship"}</span><strong>{other?.name ?? "Unavailable project"}</strong><p>{outgoing ? link.relationship : `Related by: ${link.relationship}`}{link.detail ? ` · ${link.detail}` : ""}</p><time>{new Date(link.createdAt).toLocaleString()}</time></div><div className="project-record-actions"><button type="button" onClick={() => void deleteProjectLink(link.id)}>Remove link</button></div></article>; })}</div><p className="timeline-footnote">Relationships are user-authored and stored on this device. Removing either project also removes links that point to it; project content is preserved.</p></section>}
               {projectNotice && <div className="chat-notice" role="status">{projectNotice}</div>}
             </section>
           ) : view === "assistant" ? (
