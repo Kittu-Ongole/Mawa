@@ -86,7 +86,7 @@ async function withStore<T>(
 }
 
 function contextTerms(value: string): string[] {
-  return [...new Set(value.toLocaleLowerCase().match(/[\\p{L}\\p{N}]{3,}/gu) ?? [])];
+  return [...new Set(value.toLocaleLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? [])];
 }
 
 function relevanceScore(value: string, terms: string[]): number {
@@ -95,28 +95,38 @@ function relevanceScore(value: string, terms: string[]): number {
 }
 
 export function buildProjectContext(project: LocalProject, memories: LocalMemory[], documents: LocalDocument[], conversations: LocalConversation[], query = "", maxCharacters = 12_000): string {
+  const budget = Math.max(500, Math.min(24_000, Math.floor(maxCharacters)));
   const terms = contextTerms(query);
   const candidates: { label: string; content: string; score: number; updatedAt: number }[] = [];
   for (const item of memories.filter((entry) => entry.projectId === project.id)) candidates.push({ label: `Memory · ${item.id}`, content: item.content.trim(), score: relevanceScore(item.content, terms), updatedAt: item.createdAt });
   for (const item of documents.filter((entry) => entry.projectId === project.id)) candidates.push({ label: `Document · ${item.name} · ${item.id}`, content: item.content.trim(), score: relevanceScore(`${item.name} ${item.content}`, terms), updatedAt: item.importedAt });
   for (const item of conversations.filter((entry) => entry.projectId === project.id)) {
-    const content = item.messages.slice(-6).map((message) => `${message.role}: ${message.content}`).join("\\n");
+    const content = item.messages.slice(-6).map((message) => `${message.role}: ${message.content}`).join("\n");
     candidates.push({ label: `Conversation · ${item.title} · ${item.id}`, content, score: relevanceScore(`${item.title} ${content}`, terms), updatedAt: item.updatedAt });
   }
   candidates.sort((a, b) => b.score - a.score || b.updatedAt - a.updatedAt);
   const seen = new Set<string>();
-  let output = `MAWA project context (review before sharing)\\nProject: ${project.name}\\nDescription: ${project.description || "None"}\\nRetrieval: local keyword overlap, not semantic search.\\nQuery: ${query || "Most recent project resources"}`;
-  for (const item of candidates) {
-    const normalized = item.content.toLocaleLowerCase().replace(/\\s+/g, " ").trim();
-    if (!normalized || seen.has(normalized)) continue;
+  const unique = candidates.filter((item) => {
+    const normalized = item.content.toLocaleLowerCase().replace(/\s+/g, " ").trim();
+    if (!normalized || seen.has(normalized)) return false;
     seen.add(normalized);
-    const section = `\\n\\n[Source: ${item.label} · keyword score: ${item.score}]\\n${item.content}`;
-    const remaining = maxCharacters - output.length;
-    if (remaining <= 0) break;
-    output += section.length <= remaining ? section : section.slice(0, Math.max(0, remaining - 1)) + "…";
-    if (section.length > remaining) break;
+    return true;
+  });
+  let output = `MAWA project context (review before sharing)\nProject: ${project.name}\nDescription: ${project.description || "None"}\nRetrieval: local keyword overlap, not semantic search.\nQuery: ${query || "Most recent project resources"}\nAllocation: relevance-ranked, with space reserved across sources.`;
+  if (output.length >= budget) return output.slice(0, budget - 1) + "…";
+  if (unique.length === 0) return output;
+  const remaining = budget - output.length;
+  const perSource = Math.max(160, Math.floor((remaining - unique.length * 48) / unique.length));
+  for (const item of unique) {
+    const header = `\n\n[Source: ${item.label} · keyword score: ${item.score}]\n`;
+    const available = budget - output.length - header.length;
+    if (available <= 0) break;
+    const allowance = Math.min(perSource, available);
+    const body = item.content.length > allowance ? item.content.slice(0, Math.max(0, allowance - 1)) + "…" : item.content;
+    output += header + body;
+    if (output.length >= budget) break;
   }
-  return output;
+  return output.length > budget ? output.slice(0, budget - 1) + "…" : output;
 }
 
 export function searchMemories(memories: LocalMemory[], query: string): LocalMemory[] {
