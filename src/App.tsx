@@ -149,7 +149,7 @@ export default function App() {
     const project = projects.find((item) => item.id === activeProjectId);
     if (!project) return;
     const latestQuery = [...messages].reverse().find((message) => message.role === "user")?.content ?? "";
-    setProjectContextPreview(buildProjectContext(project, memories, documents, conversations, latestQuery, 12000));\n\n").slice(0, 12000));
+    setProjectContextPreview(buildProjectContext(project, memories, documents, conversations, latestQuery, 12000));
     setProjectNotice("Project context assembled locally. Nothing has been sent to a model.");
   }
 
@@ -319,7 +319,7 @@ export default function App() {
     const userMessages: LocalMessage[] = [...messages, { role: "user", content: text }];
     const conversation = activeId
       ? conversations.find((item) => item.id === activeId) ?? localMemory.newConversation(userMessages, activeProjectId)
-      : localMemory.newConversation(userMessages);
+      : localMemory.newConversation(userMessages, activeProjectId);
     const conversationId = conversation.id;
     const title = conversation.messages.length ? conversation.title : text.slice(0, 56);
     setActiveId(conversationId);
