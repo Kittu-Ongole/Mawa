@@ -1,6 +1,6 @@
 import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { BrainCircuit, CheckCircle2, ChevronRight, CircleHelp, ClipboardList, Database, FileText, Menu, MessageSquare, Plus, Search, Send, ShieldCheck, Sparkles, Trash2, Upload, Wifi } from "lucide-react";
-import { buildDocumentContext, buildMemoryContext, buildProjectContext, buildProjectTimeline, localMemory, searchDocuments, searchMemories, type LocalConversation, type LocalDocument, type LocalMemory, type LocalMessage } from "./core/localMemory";
+import { buildDocumentContext, buildMemoryContext, buildProjectContext, buildProjectTimeline, localMemory, searchDocuments, searchMemories, type LocalConversation, type LocalDocument, type LocalMemory, type LocalMessage, type LocalProjectEntry } from "./core/localMemory";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
 type Health = { status: string; service: string };
@@ -15,7 +15,7 @@ export default function App() {
   const [modelName, setModelName] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [view, setView] = useState<"assistant" | "memory" | "documents" | "agents" | "projects">("assistant");
-  const [projects, setProjects] = useState<import("./core/localMemory").LocalProject[]>([]);
+  const [projects, setProjects] = useState<import("./core/localMemory").LocalProject[]>([]);\n  const [projectEntries, setProjectEntries] = useState<LocalProjectEntry[]>([]);\n  const [entryKind, setEntryKind] = useState<"decision" | "milestone">("milestone");\n  const [entryTitle, setEntryTitle] = useState("");\n  const [entryDetail, setEntryDetail] = useState("");
   const [projectName, setProjectName] = useState("");
   const [projectDescription, setProjectDescription] = useState("");
   const [projectNotice, setProjectNotice] = useState("");
@@ -51,7 +51,7 @@ export default function App() {
   const scrollRef = useRef<HTMLDivElement>(null);
 
   async function refreshLocalData() {
-    const [savedConversations, savedMemories, savedDocuments, savedProjects] = await Promise.all([
+    const [savedConversations, savedMemories, savedDocuments, savedProjects, savedEntries] = await Promise.all([
       localMemory.listConversations(),
       localMemory.listMemories(),
       localMemory.listDocuments(),
@@ -60,7 +60,7 @@ export default function App() {
     setConversations(savedConversations);
     setMemories(savedMemories);
     setDocuments(savedDocuments);
-    setProjects(savedProjects);
+    setProjects(savedProjects);\n    setProjectEntries(savedEntries);
     setStorageReady(true);
   }
 
@@ -95,7 +95,7 @@ export default function App() {
   const filteredMemories = useMemo(() => searchMemories(memories, memorySearch), [memories, memorySearch]);
   const filteredDocuments = useMemo(() => searchDocuments(documents, documentSearch), [documents, documentSearch]);
   const activeProject = projects.find((item) => item.id === activeProjectId) ?? null;
-  const projectTimeline = useMemo(() => activeProject ? buildProjectTimeline(activeProject, memories, documents, conversations, timelineSearch) : [], [activeProject, memories, documents, conversations, timelineSearch]);
+  const projectTimeline = useMemo(() => activeProject ? buildProjectTimeline(activeProject, memories, documents, conversations, timelineSearch, projectEntries) : [], [activeProject, memories, documents, conversations, timelineSearch, projectEntries]);
 
   function startNewChat() {
     if (busy) return;
@@ -138,6 +138,27 @@ export default function App() {
       setProjectNotice("Project created on this device.");
       await refreshLocalData();
     } catch (error) { setProjectNotice(error instanceof Error ? error.message : "Could not create project."); }
+  }
+
+  async function createProjectEntry(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!activeProjectId || !entryTitle.trim()) return;
+    try {
+      await localMemory.addProjectEntry(activeProjectId, entryKind, entryTitle, entryDetail);
+      setEntryTitle(""); setEntryDetail("");
+      await refreshLocalData();
+      setProjectNotice(`${entryKind === "decision" ? "Decision" : "Milestone"} saved locally.`);
+    } catch (error) { setProjectNotice(error instanceof Error ? error.message : "Could not save project entry."); }
+  }
+
+  async function toggleProjectEntry(entry: LocalProjectEntry) {
+    try { await localMemory.updateProjectEntry(entry.id, { status: entry.status === "completed" ? "open" : "completed" }); await refreshLocalData(); }
+    catch (error) { setProjectNotice(error instanceof Error ? error.message : "Could not update entry."); }
+  }
+
+  async function deleteProjectEntry(id: string) {
+    try { await localMemory.deleteProjectEntry(id); await refreshLocalData(); setProjectNotice("Project entry deleted."); }
+    catch (error) { setProjectNotice(error instanceof Error ? error.message : "Could not delete entry."); }
   }
 
   async function assignToProject(storeName: "conversations" | "memories" | "documents", id: string, projectId: string) {
@@ -431,7 +452,7 @@ export default function App() {
                 <button className="send-button" type="submit" disabled={!projectName.trim()}><Plus size={16} /> Create project</button>
               </form>
               <p className="privacy-hint">Projects are stored in this browser's IndexedDB. This milestone creates project spaces but does not yet automatically move existing chats, memories or documents into them.</p>
-              <div className="project-list">{projects.length === 0 ? <div className="memory-empty"><Database size={25} /><strong>No projects yet</strong><span>Create a project to start organizing work.</span></div> : projects.map((project) => <article className={`project-card ${activeProjectId === project.id ? "project-active" : ""}`} key={project.id}><div><strong>{project.name}</strong><p>{project.description || "No description added."}</p><time>{conversations.filter((item) => item.projectId === project.id).length} chats · {memories.filter((item) => item.projectId === project.id).length} notes · {documents.filter((item) => item.projectId === project.id).length} documents</time></div><div className="project-actions"><button type="button" onClick={() => { setActiveProjectId(project.id); setProjectContextPreview(""); }}>Open workspace</button><button type="button" onClick={() => void removeProject(project.id)}><Trash2 size={14} /> Remove</button></div></article>)}</div>{activeProjectId && projects.some((item) => item.id === activeProjectId) && <section className="project-timeline"><div className="timeline-heading"><div><strong>Project activity</strong><span>{projectTimeline.length} matching events · newest first</span></div><label><Search size={13} /><input value={timelineSearch} onChange={(event) => setTimelineSearch(event.target.value)} placeholder="Search project history…" aria-label="Search project activity" /></label></div>{projectTimeline.length === 0 ? <p className="timeline-empty">No matching activity yet. Assign conversations, memories or documents to this project to build its timeline.</p> : <div className="timeline-list">{projectTimeline.slice(0, 50).map((event) => <article className="timeline-event" key={event.id}><span className={`timeline-marker ${event.kind}`} /><div><div className="timeline-event-title"><strong>{event.title}</strong><span>{event.kind}</span></div><p>{event.detail}</p><time>{new Date(event.timestamp).toLocaleString()}</time></div></article>)}</div>}<p className="timeline-footnote">Timeline entries are built from saved local records. Conversation snippets are extractive previews, not AI-generated summaries or verified decisions.</p></section>} {activeProjectId && projects.some((item) => item.id === activeProjectId) && <section className="context-preview project-context"><div><strong>{projects.find((item) => item.id === activeProjectId)?.name} · Project context</strong><span>Local project resources only</span></div><p>Assign chats, memories and documents from their respective Knowledge and Memory screens. Only items assigned to this project are included below.</p><div className="project-context-controls"><label>Context budget <select value={contextBudget} onChange={(event) => { setContextBudget(Number(event.target.value)); setProjectContextPreview(""); }}><option value={2000}>2,000 characters · compact</option><option value={4000}>4,000 characters · balanced</option><option value={8000}>8,000 characters · detailed</option><option value={12000}>12,000 characters · extended</option></select></label><button type="button" className="send-button context-build" onClick={buildActiveProjectContext}>Build unified context preview</button></div>{projectContextPreview && <textarea readOnly value={projectContextPreview} rows={12} aria-label="Unified project context preview" />}</section>}
+              <div className="project-list">{projects.length === 0 ? <div className="memory-empty"><Database size={25} /><strong>No projects yet</strong><span>Create a project to start organizing work.</span></div> : projects.map((project) => <article className={`project-card ${activeProjectId === project.id ? "project-active" : ""}`} key={project.id}><div><strong>{project.name}</strong><p>{project.description || "No description added."}</p><time>{conversations.filter((item) => item.projectId === project.id).length} chats · {memories.filter((item) => item.projectId === project.id).length} notes · {documents.filter((item) => item.projectId === project.id).length} documents</time></div><div className="project-actions"><button type="button" onClick={() => { setActiveProjectId(project.id); setProjectContextPreview(""); }}>Open workspace</button><button type="button" onClick={() => void removeProject(project.id)}><Trash2 size={14} /> Remove</button></div></article>)}</div>{activeProjectId && projects.some((item) => item.id === activeProjectId) && <section className="project-timeline"><div className="timeline-heading"><div><strong>Project activity</strong><span>{projectTimeline.length} matching events · newest first</span></div><label><Search size={13} /><input value={timelineSearch} onChange={(event) => setTimelineSearch(event.target.value)} placeholder="Search project history…" aria-label="Search project activity" /></label></div>{projectTimeline.length === 0 ? <p className="timeline-empty">No matching activity yet. Assign conversations, memories or documents to this project to build its timeline.</p> : <div className="timeline-list">{projectTimeline.slice(0, 50).map((event) => <article className="timeline-event" key={event.id}><span className={`timeline-marker ${event.kind}`} /><div><div className="timeline-event-title"><strong>{event.title}</strong><span>{event.kind}</span></div><p>{event.detail}</p><time>{new Date(event.timestamp).toLocaleString()}</time></div></article>)}</div>}<p className="timeline-footnote">Timeline entries are built from saved local records. Conversation snippets are extractive previews, not AI-generated summaries or verified decisions.</p></section>} {activeProjectId && projects.some((item) => item.id === activeProjectId) && <section className="project-records"><div className="timeline-heading"><div><strong>Decisions & milestones</strong><span>Explicitly recorded project knowledge</span></div></div><form className="project-record-form" onSubmit={createProjectEntry}><select value={entryKind} onChange={(event) => setEntryKind(event.target.value as "decision" | "milestone")} aria-label="Entry type"><option value="milestone">Milestone</option><option value="decision">Decision</option></select><input value={entryTitle} onChange={(event) => setEntryTitle(event.target.value)} maxLength={120} placeholder="Short title" aria-label="Decision or milestone title" required /><textarea value={entryDetail} onChange={(event) => setEntryDetail(event.target.value)} rows={2} maxLength={1000} placeholder="Details or reason (optional)" aria-label="Entry details" /><button className="send-button" type="submit" disabled={!entryTitle.trim()}><Plus size={14} /> Add entry</button></form><div className="project-record-list">{projectEntries.filter((entry) => entry.projectId === activeProjectId).length === 0 ? <p className="timeline-empty">No decisions or milestones recorded yet.</p> : projectEntries.filter((entry) => entry.projectId === activeProjectId).map((entry) => <article className="project-record" key={entry.id}><div><span>{entry.kind} · {entry.status}</span><strong>{entry.title}</strong>{entry.detail && <p>{entry.detail}</p>}</div><div className="project-record-actions"><button type="button" onClick={() => void toggleProjectEntry(entry)}>{entry.status === "completed" ? "Reopen" : "Complete"}</button><button type="button" aria-label={`Delete ${entry.title}`} onClick={() => void deleteProjectEntry(entry.id)}><Trash2 size={13} /></button></div></article>)}</div><p className="timeline-footnote">Entries are user-authored and stored locally on this device. MAWA does not infer or auto-approve decisions.</p></section>} {activeProjectId && projects.some((item) => item.id === activeProjectId) && <section className="context-preview project-context"><div><strong>{projects.find((item) => item.id === activeProjectId)?.name} · Project context</strong><span>Local project resources only</span></div><p>Assign chats, memories and documents from their respective Knowledge and Memory screens. Only items assigned to this project are included below.</p><div className="project-context-controls"><label>Context budget <select value={contextBudget} onChange={(event) => { setContextBudget(Number(event.target.value)); setProjectContextPreview(""); }}><option value={2000}>2,000 characters · compact</option><option value={4000}>4,000 characters · balanced</option><option value={8000}>8,000 characters · detailed</option><option value={12000}>12,000 characters · extended</option></select></label><button type="button" className="send-button context-build" onClick={buildActiveProjectContext}>Build unified context preview</button></div>{projectContextPreview && <textarea readOnly value={projectContextPreview} rows={12} aria-label="Unified project context preview" />}</section>}
               {projectNotice && <div className="chat-notice" role="status">{projectNotice}</div>}
             </section>
           ) : view === "assistant" ? (
@@ -491,7 +512,7 @@ export default function App() {
             <section className="agent-panel">
               <div className="agent-heading">
                 <div><span className="agent-kicker">MAWA AUTONOMY LAYER</span><h2>Agent Studio</h2><p>Turn a goal into a transparent plan. This version plans only; it does not run tools.</p></div>
-                <span className="agent-version">v1.4 project timeline</span>
+                <span className="agent-version">v1.5 project decisions and milestones</span>
               </div>
               <div className="intelligence-card">
                 <div className="intelligence-title"><BrainCircuit size={18} /><strong>Intelligence Core</strong><span className={intelligence?.ready ? "core-state ready" : "core-state"}>{intelligence?.ready ? "Provider connected" : "Local foundation"}</span></div>
