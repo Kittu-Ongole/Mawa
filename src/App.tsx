@@ -180,7 +180,7 @@ export default function App() {
     const project = projects.find((item) => item.id === activeProjectId);
     if (!project) return;
     const latestQuery = [...messages].reverse().find((message) => message.role === "user")?.content ?? "";
-    setProjectContextPreview(buildProjectContext(project, memories, documents, conversations, latestQuery, contextBudget));
+    setProjectContextPreview(buildProjectContext(project, memories, documents, conversations, latestQuery, contextBudget, projectEntries));
     setProjectNotice("Project context assembled locally. Nothing has been sent to a model.");
   }
 
