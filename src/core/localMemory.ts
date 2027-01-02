@@ -59,6 +59,9 @@ function openDatabase(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains("projects")) {
         db.createObjectStore("projects", { keyPath: "id" });
       }
+      if (!db.objectStoreNames.contains("projectEntries")) {
+        db.createObjectStore("projectEntries", { keyPath: "id" });
+      }
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error ?? new Error("Could not open local storage."));
@@ -241,7 +244,36 @@ export const localMemory = {
     return withStore("memories", "readwrite", (store) => store.delete(id));
   },
 
-  listProjectEntries(): Promise<LocalProjectEntry[]> {\n    return withStore("projectEntries", "readonly", (store) => store.getAll()).then((items) => items.sort((a, b) => b.updatedAt - a.updatedAt));\n  },\n\n  addProjectEntry(projectId: string, kind: "decision" | "milestone", title: string, detail: string): Promise<IDBValidKey> {\n    const now = Date.now();\n    const entry: LocalProjectEntry = { id: makeId(), projectId, kind, title: title.trim(), detail: detail.trim(), status: "open", createdAt: now, updatedAt: now };\n    return withStore("projectEntries", "readwrite", (store) => store.add(entry));\n  },\n\n  updateProjectEntry(id: string, changes: Partial<Pick<LocalProjectEntry, "title" | "detail" | "status">>): Promise<void> {\n    return openDatabase().then((db) => new Promise<void>((resolve, reject) => {\n      const transaction = db.transaction("projectEntries", "readwrite");\n      const store = transaction.objectStore("projectEntries");\n      const request = store.get(id);\n      request.onsuccess = () => { if (!request.result) { transaction.abort(); reject(new Error("Project entry not found.")); return; } store.put({ ...request.result, ...changes, updatedAt: Date.now() }); };\n      transaction.oncomplete = () => { db.close(); resolve(); };\n      transaction.onerror = () => { db.close(); reject(transaction.error ?? new Error("Could not update project entry.")); };\n      transaction.onabort = () => { db.close(); };\n    }));\n  },\n\n  deleteProjectEntry(id: string): Promise<undefined> { return withStore("projectEntries", "readwrite", (store) => store.delete(id)); },\n\n  listProjects(): Promise<LocalProject[]> {
+  listProjectEntries(): Promise<LocalProjectEntry[]> {
+    return withStore("projectEntries", "readonly", (store) => store.getAll()).then((items) => items.sort((a, b) => b.updatedAt - a.updatedAt));
+  },
+
+  addProjectEntry(projectId: string, kind: "decision" | "milestone", title: string, detail: string): Promise<IDBValidKey> {
+    const now = Date.now();
+    const entry: LocalProjectEntry = { id: makeId(), projectId, kind, title: title.trim(), detail: detail.trim(), status: "open", createdAt: now, updatedAt: now };
+    return withStore("projectEntries", "readwrite", (store) => store.add(entry));
+  },
+
+  updateProjectEntry(id: string, changes: Partial<Pick<LocalProjectEntry, "title" | "detail" | "status">>): Promise<void> {
+    return openDatabase().then((db) => new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction("projectEntries", "readwrite");
+      const store = transaction.objectStore("projectEntries");
+      const request = store.get(id);
+      request.onsuccess = () => {
+        if (!request.result) { transaction.abort(); reject(new Error("Project entry not found.")); return; }
+        store.put({ ...request.result, ...changes, updatedAt: Date.now() });
+      };
+      transaction.oncomplete = () => { db.close(); resolve(); };
+      transaction.onerror = () => { db.close(); reject(transaction.error ?? new Error("Could not update project entry.")); };
+      transaction.onabort = () => { db.close(); };
+    }));
+  },
+
+  deleteProjectEntry(id: string): Promise<undefined> {
+    return withStore("projectEntries", "readwrite", (store) => store.delete(id));
+  },
+
+  listProjects(): Promise<LocalProject[]> {
     return withStore("projects", "readonly", (store) => store.getAll())
       .then((items) => items.sort((a, b) => b.updatedAt - a.updatedAt));
   },
@@ -310,7 +342,8 @@ export const localMemory = {
       withStore("conversations", "readwrite", (store) => store.clear()),
       withStore("memories", "readwrite", (store) => store.clear()),
       withStore("documents", "readwrite", (store) => store.clear()),
-      withStore("projects", "readwrite", (store) => store.clear()),\n      withStore("projectEntries", "readwrite", (store) => store.clear()),
+      withStore("projects", "readwrite", (store) => store.clear()),
+      withStore("projectEntries", "readwrite", (store) => store.clear()),
     ]).then(() => undefined);
   },
 };
