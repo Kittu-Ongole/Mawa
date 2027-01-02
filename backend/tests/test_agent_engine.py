@@ -61,3 +61,14 @@ def test_chat_stream_uses_real_sse_line_delimiters(monkeypatch) -> None:
     assert "data: " in response.text
     assert "\\n\\n" not in response.text
     assert "\n\n" in response.text
+
+
+
+def test_agent_plan_includes_dependencies_and_verification_metadata() -> None:
+    response = client.post("/api/agents/plan", json={"task": "Plan a small research project"})
+    assert response.status_code == 200
+    steps = response.json()["steps"]
+    assert steps[0]["priority"] == "high"
+    assert steps[1]["dependencies"] == ["inspect"]
+    assert all(step["verification_criteria"] for step in steps)
+    assert steps[-1]["dependencies"] == ["verify"]
