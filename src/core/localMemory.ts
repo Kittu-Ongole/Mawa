@@ -188,7 +188,24 @@ export const localMemory = {
   },
 
   deleteProject(id: string): Promise<undefined> {
-    return withStore("projects", "readwrite", (store) => store.delete(id));
+    return openDatabase().then((db) => new Promise<undefined>((resolve, reject) => {
+      const transaction = db.transaction(["projects", "conversations", "memories", "documents"], "readwrite");
+      for (const storeName of ["conversations", "memories", "documents"] as const) {
+        const store = transaction.objectStore(storeName);
+        const cursorRequest = store.openCursor();
+        cursorRequest.onsuccess = () => {
+          const cursor = cursorRequest.result;
+          if (!cursor) return;
+          const item = cursor.value as Record<string, unknown>;
+          if (item.projectId === id) { item.projectId = null; cursor.update(item); }
+          cursor.continue();
+        };
+      }
+      transaction.objectStore("projects").delete(id);
+      transaction.oncomplete = () => { db.close(); resolve(undefined); };
+      transaction.onerror = () => { db.close(); reject(transaction.error ?? new Error("Could not remove project.")); };
+      transaction.onabort = () => { db.close(); reject(transaction.error ?? new Error("Project removal was cancelled.")); };
+    }));
   },
 
   assignResource(storeName: "conversations" | "memories" | "documents", id: string, projectId: string | null): Promise<void> {
