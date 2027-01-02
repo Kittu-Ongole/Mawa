@@ -129,6 +129,25 @@ export function buildProjectContext(project: LocalProject, memories: LocalMemory
   return output.length > budget ? output.slice(0, budget - 1) + "…" : output;
 }
 
+export type ProjectTimelineEvent = { id: string; kind: "conversation" | "memory" | "document"; title: string; detail: string; timestamp: number; resourceId: string };
+
+export function buildProjectTimeline(project: LocalProject, memories: LocalMemory[], documents: LocalDocument[], conversations: LocalConversation[], query = ""): ProjectTimelineEvent[] {
+  const term = query.trim().toLocaleLowerCase();
+  const events: ProjectTimelineEvent[] = [];
+  for (const item of conversations.filter((entry) => entry.projectId === project.id)) {
+    const lastUser = [...item.messages].reverse().find((message) => message.role === "user")?.content ?? "";
+    const lastAssistant = [...item.messages].reverse().find((message) => message.role === "assistant")?.content ?? "";
+    events.push({ id: `conversation:${item.id}`, kind: "conversation", title: item.title, detail: [lastUser, lastAssistant].filter(Boolean).map((value) => value.slice(0, 180)).join(" · ") || "Conversation created; no messages saved.", timestamp: item.updatedAt, resourceId: item.id });
+  }
+  for (const item of memories.filter((entry) => entry.projectId === project.id)) {
+    events.push({ id: `memory:${item.id}`, kind: "memory", title: "Saved memory", detail: item.content.slice(0, 220), timestamp: item.createdAt, resourceId: item.id });
+  }
+  for (const item of documents.filter((entry) => entry.projectId === project.id)) {
+    events.push({ id: `document:${item.id}`, kind: "document", title: item.name, detail: item.content.slice(0, 220), timestamp: item.importedAt, resourceId: item.id });
+  }
+  return events.filter((event) => !term || [event.title, event.detail, event.kind].some((value) => value.toLocaleLowerCase().includes(term))).sort((a, b) => b.timestamp - a.timestamp);
+}
+
 export function searchMemories(memories: LocalMemory[], query: string): LocalMemory[] {
   const term = query.trim().toLocaleLowerCase();
   if (!term) return memories;
