@@ -38,7 +38,7 @@ def get_intelligence_status() -> dict[str, object]:
                 "id": "project_workspaces",
                 "name": "Project workspaces",
                 "status": "client_local_manual",
-                "detail": "Projects can organize local conversations, notes and documents; a user-triggered unified context preview is assembled in the browser and is not auto-sent. No cloud sync or server-side project access.",
+                "detail": "Projects organize local conversations, notes and documents; user-triggered context previews support selectable 2,000–12,000 character budgets, local keyword/recency ranking and source-balanced excerpts. Nothing is auto-sent. No cloud sync or server-side project access.",
             },
             {
                 "id": "document_knowledge",
