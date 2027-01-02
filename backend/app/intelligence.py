@@ -35,6 +35,12 @@ def get_intelligence_status() -> dict[str, object]:
                 "detail": "The client can search and preview user-selected browser-local notes; the API cannot read them and nothing is auto-injected.",
             },
             {
+                "id": "project_workspaces",
+                "name": "Project workspaces",
+                "status": "client_local_manual",
+                "detail": "Project records can be created and removed in browser-local IndexedDB; project-scoped resource assignment and sync are not implemented.",
+            },
+            {
                 "id": "document_knowledge",
                 "name": "Document knowledge",
                 "status": "client_local_manual",
