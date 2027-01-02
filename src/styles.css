@@ -154,3 +154,17 @@ button{font:inherit}
 .document-meta time{margin-left:auto}
 .document-meta button{display:flex;align-items:center;gap:5px;border:0;background:transparent;color:#d99b9b;font-size:9px;cursor:pointer}
 @media(max-width:760px){.document-meta time{margin-left:0}.document-import{padding:19px 10px}}
+
+
+/* v1.0 project workspace and richer plan metadata */
+.project-list{display:flex;flex-direction:column;gap:10px;margin-top:18px}
+.project-card{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:15px;border:1px solid #29344c;background:#151e30;border-radius:11px}
+.project-card strong{font-size:13px;color:#e7eaff}
+.project-card p{font-size:11px;line-height:1.6;color:#9aa6c0;margin:6px 0}
+.project-card time{font-size:9px;color:#6f7b96}
+.project-card button{display:flex;align-items:center;gap:5px;flex-shrink:0;border:0;background:transparent;color:#d99b9b;font-size:10px;cursor:pointer}
+.memory-form input{width:100%;border:1px solid #2b354d;border-radius:8px;background:#101a2b;color:#eef1fb;padding:11px;font:12px "DM Sans",sans-serif;outline:none}
+.step-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.step-meta span{font-size:9px;color:#aeb9d2;background:#202a40;border:1px solid #303c56;border-radius:5px;padding:4px 6px}
+.step-criteria{margin:8px 0 0;padding-left:16px;color:#8fa0bd;font-size:10px;line-height:1.6}
+@media(max-width:520px){.project-card{flex-direction:column}.project-card button{align-self:flex-end}}
