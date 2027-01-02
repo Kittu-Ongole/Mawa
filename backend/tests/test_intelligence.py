@@ -21,7 +21,7 @@ def test_intelligence_status_is_honest_without_provider(monkeypatch) -> None:
     assert "auto-injected" in memory["detail"]
     projects = next(item for item in data["capabilities"] if item["id"] == "project_workspaces")
     assert projects["status"] == "client_local_manual"
-    assert "not auto-sent" in projects["detail"]
+    assert "Nothing is auto-sent" in projects["detail"]
     assert "2,000–12,000 character budgets" in projects["detail"]
     assert "source-balanced excerpts" in projects["detail"]
     documents = next(item for item in data["capabilities"] if item["id"] == "document_knowledge")
