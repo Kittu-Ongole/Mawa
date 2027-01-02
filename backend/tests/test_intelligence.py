@@ -28,6 +28,8 @@ def test_intelligence_status_is_honest_without_provider(monkeypatch) -> None:
     assert "not AI summaries" in projects["detail"]
     assert "explicitly add, complete, reopen and delete" in projects["detail"]
     assert "not inferred by MAWA" in projects["detail"]
+    assert "explicit project-to-project relationships" in projects["detail"]
+    assert "no relationships are inferred" in projects["detail"]
     documents = next(item for item in data["capabilities"] if item["id"] == "document_knowledge")
     assert documents["status"] == "client_local_manual"
 
