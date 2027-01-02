@@ -211,3 +211,16 @@ The Projects workspace now derives a searchable activity timeline from existing 
 - Events link back to their source identity internally; the timeline does not duplicate or mutate source records.
 - No automatic decision extraction, milestone inference, semantic search, cross-device sync or server-side timeline storage is claimed in this milestone.
 - All timeline data is assembled in the browser from the existing IndexedDB records. Existing conversation, memory, document and project data formats are unchanged.
+
+
+## 17. Project Decisions and Milestones (v1.5 foundation)
+
+The Projects workspace adds explicit project records stored in a new IndexedDB object store:
+
+- The database migrates from version 3 to version 4 by adding `projectEntries`; existing stores and records are preserved.
+- Users can create a decision or milestone with a title and optional detail, mark it open/completed, reopen it, or delete it.
+- Entries are associated with a project and appear in its activity timeline using their last-updated timestamp.
+- Removing a project unassigns its project entries while preserving their content, matching the existing resource-preservation behavior.
+- Delete-all local data includes project entries.
+- Entries are user-authored; MAWA does not infer decisions, claim approval, or generate milestone status automatically.
+- All records remain in browser-local IndexedDB. No cloud sync, collaboration, audit-grade immutable history, or automatic reminders are implemented.
