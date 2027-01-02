@@ -38,7 +38,7 @@ def get_intelligence_status() -> dict[str, object]:
                 "id": "project_workspaces",
                 "name": "Project workspaces",
                 "status": "client_local_manual",
-                "detail": "Project records can be created and removed in browser-local IndexedDB; project-scoped resource assignment and sync are not implemented.",
+                "detail": "Projects can organize local conversations, notes and documents; a user-triggered unified context preview is assembled in the browser and is not auto-sent. No cloud sync or server-side project access.",
             },
             {
                 "id": "document_knowledge",
