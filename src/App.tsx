@@ -4,7 +4,7 @@ import { buildDocumentContext, buildMemoryContext, localMemory, searchDocuments,
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
 type Health = { status: string; service: string };
-type PlanStep = { id: string; title: string; description: string; status: string; approval_required: boolean };
+type PlanStep = { id: string; title: string; description: string; status: string; approval_required: boolean; dependencies: string[]; priority: "high" | "normal" | "low"; estimated_effort: "small" | "medium" | "large"; verification_criteria: string[] };
 type AgentPlan = { status: string; planner: string; execution_enabled: boolean; task: string; risk_level: "low" | "moderate" | "high"; approval_required: boolean; steps: PlanStep[]; limitations: string[] };
 type AgentTool = { id: string; name: string; description: string; permission: string; risk_level: string; execution_enabled: boolean };
 type IntelligenceStatus = { ready: boolean; mode: string; provider: string | null; model: string | null; capabilities: { id: string; name: string; status: string; detail: string }[]; safety: { automatic_actions_enabled: boolean; memory_auto_injection_enabled: boolean; provider_secrets_exposed_to_client: boolean } };
@@ -14,7 +14,11 @@ export default function App() {
   const [configured, setConfigured] = useState(false);
   const [modelName, setModelName] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [view, setView] = useState<"assistant" | "memory" | "documents" | "agents">("assistant");
+  const [view, setView] = useState<"assistant" | "memory" | "documents" | "agents" | "projects">("assistant");
+  const [projects, setProjects] = useState<import("./core/localMemory").LocalProject[]>([]);
+  const [projectName, setProjectName] = useState("");
+  const [projectDescription, setProjectDescription] = useState("");
+  const [projectNotice, setProjectNotice] = useState("");
   const [agentTask, setAgentTask] = useState("");
   const [agentPlan, setAgentPlan] = useState<AgentPlan | null>(null);
   const [agentTools, setAgentTools] = useState<AgentTool[]>([]);
@@ -43,14 +47,16 @@ export default function App() {
   const scrollRef = useRef<HTMLDivElement>(null);
 
   async function refreshLocalData() {
-    const [savedConversations, savedMemories, savedDocuments] = await Promise.all([
+    const [savedConversations, savedMemories, savedDocuments, savedProjects] = await Promise.all([
       localMemory.listConversations(),
       localMemory.listMemories(),
       localMemory.listDocuments(),
+      localMemory.listProjects(),
     ]);
     setConversations(savedConversations);
     setMemories(savedMemories);
     setDocuments(savedDocuments);
+    setProjects(savedProjects);
     setStorageReady(true);
   }
 
@@ -115,6 +121,22 @@ export default function App() {
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not delete conversation.");
     }
+  }
+
+  async function createProject(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!projectName.trim()) return;
+    try {
+      await localMemory.addProject(projectName, projectDescription);
+      setProjectName(""); setProjectDescription("");
+      setProjectNotice("Project created on this device.");
+      await refreshLocalData();
+    } catch (error) { setProjectNotice(error instanceof Error ? error.message : "Could not create project."); }
+  }
+
+  async function removeProject(id: string) {
+    try { await localMemory.deleteProject(id); await refreshLocalData(); setProjectNotice("Project removed. Existing chats, notes and documents were not deleted."); }
+    catch (error) { setProjectNotice(error instanceof Error ? error.message : "Could not remove project."); }
   }
 
   async function openAgents() {
@@ -351,6 +373,7 @@ export default function App() {
         <button className={`nav-item ${view === "documents" ? "active" : ""}`} onClick={() => { setView("documents"); setMenuOpen(false); }}><FileText size={17} /> Knowledge <span className="nav-count">{documents.length}</span></button>
         <button className={`nav-item ${view === "memory" ? "active" : ""}`} onClick={() => { setView("memory"); setMenuOpen(false); }}><Database size={17} /> Memory <span className="nav-count">{memories.length}</span></button>
         <button className={`nav-item ${view === "agents" ? "active" : ""}`} onClick={() => void openAgents()}><ClipboardList size={17} /> Agent Studio</button>
+        <button className={`nav-item ${view === "projects" ? "active" : ""}`} onClick={() => { setView("projects"); setMenuOpen(false); }}><Database size={17} /> Projects <span className="nav-count">{projects.length}</span></button>
         <div className="nav-label">CONVERSATIONS</div>
         <label className="history-search"><Search size={14} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search history…" /></label>
         <div className="history-list">
@@ -367,7 +390,7 @@ export default function App() {
       <section className="main">
         <header className="topbar">
           <button className="icon-button mobile-menu" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle menu"><Menu size={20} /></button>
-          <div className="crumb">Workspace <ChevronRight size={14} /> <strong>{view === "memory" ? "Memory" : view === "documents" ? "Knowledge" : view === "agents" ? "Agent Studio" : "Assistant"}</strong></div>
+          <div className="crumb">Workspace <ChevronRight size={14} /> <strong>{view === "memory" ? "Memory" : view === "documents" ? "Knowledge" : view === "agents" ? "Agent Studio" : view === "projects" ? "Projects" : "Assistant"}</strong></div>
           <div className="status"><span className={`status-dot ${health}`} /> API {health}</div>
         </header>
 
@@ -376,7 +399,19 @@ export default function App() {
           <h1>Think beyond.<br /><span>Build with MAWA.</span></h1>
           <p className="intro">A growing workspace for intelligence, research, creativity and responsible automation.</p>
 
-          {view === "assistant" ? (
+          {view === "projects" ? (
+            <section className="memory-panel project-panel">
+              <div className="memory-heading"><div><h2>Project Workspace</h2><p>Create separate local spaces for goals, research and builds. This is the first project-organization layer.</p></div><span className="local-label"><ShieldCheck size={13} /> Local only</span></div>
+              <form className="memory-form" onSubmit={createProject}>
+                <input value={projectName} onChange={(event) => setProjectName(event.target.value)} maxLength={80} placeholder="Project name" aria-label="Project name" />
+                <textarea value={projectDescription} onChange={(event) => setProjectDescription(event.target.value)} rows={3} maxLength={1000} placeholder="What is this project about? (optional)" />
+                <button className="send-button" type="submit" disabled={!projectName.trim()}><Plus size={16} /> Create project</button>
+              </form>
+              <p className="privacy-hint">Projects are stored in this browser's IndexedDB. This milestone creates project spaces but does not yet automatically move existing chats, memories or documents into them.</p>
+              <div className="project-list">{projects.length === 0 ? <div className="memory-empty"><Database size={25} /><strong>No projects yet</strong><span>Create a project to start organizing work.</span></div> : projects.map((project) => <article className="project-card" key={project.id}><div><strong>{project.name}</strong><p>{project.description || "No description added."}</p><time>Created {new Date(project.createdAt).toLocaleString()}</time></div><button type="button" onClick={() => void removeProject(project.id)}><Trash2 size={14} /> Remove</button></article>)}</div>
+              {projectNotice && <div className="chat-notice" role="status">{projectNotice}</div>}
+            </section>
+          ) : view === "assistant" ? (
             <div className="chat-panel">
               <div className="chat-panel-head">
                 <div><strong><Sparkles size={16} /> MAWA Assistant</strong><small>{configured ? `Connected · ${modelName ?? "Configured model"}` : "Model connection not configured"} · {storageReady ? "History saved locally" : "Checking local storage"}</small></div>
@@ -451,7 +486,7 @@ export default function App() {
               {agentPlan && <div className="plan-result">
                 <div className="plan-title"><div><span className="agent-kicker">TASK PLAN</span><h3>{agentPlan.task}</h3></div><span className={`risk-pill ${agentPlan.risk_level}`}>{agentPlan.risk_level} risk</span></div>
                 <div className="plan-meta"><span>Planner: {agentPlan.planner.replaceAll("_", " ")}</span><span>{agentPlan.execution_enabled ? "Execution enabled" : "Planning only"}</span>{agentPlan.approval_required && <span>Approval checkpoint required</span>}</div>
-                <div className="plan-steps">{agentPlan.steps.map((step, index) => <article className="plan-step" key={step.id}><div className="step-number">{index + 1}</div><div><strong>{step.title}</strong><p>{step.description}</p>{step.approval_required && <span className="approval-note"><ShieldCheck size={12} /> Explicit approval checkpoint</span>}</div><CheckCircle2 size={16} className="step-check" /></article>)}</div>
+                <div className="plan-steps">{agentPlan.steps.map((step, index) => <article className="plan-step" key={step.id}><div className="step-number">{index + 1}</div><div><strong>{step.title}</strong><p>{step.description}</p><div className="step-meta"><span>Priority: {step.priority}</span><span>Effort: {step.estimated_effort}</span>{step.dependencies.length > 0 && <span>Depends on: {step.dependencies.join(", ")}</span>}</div>{step.verification_criteria.length > 0 && <ul className="step-criteria">{step.verification_criteria.map((criterion) => <li key={criterion}>{criterion}</li>)}</ul>}{step.approval_required && <span className="approval-note"><ShieldCheck size={12} /> Explicit approval checkpoint</span>}</div><CheckCircle2 size={16} className="step-check" /></article>)}</div>
                 <div className="plan-limitations"><strong>Current limitations</strong>{agentPlan.limitations.map((item) => <p key={item}>• {item}</p>)}</div>
               </div>}
               <div className="registry-card"><div className="registry-heading"><strong>Registered capabilities</strong><span>Catalogue only · execution disabled</span></div>
@@ -464,7 +499,7 @@ export default function App() {
 
           {notice && view === "memory" && <div className="chat-notice" role="status">{notice}</div>}
           <div className="bottom-note"><Wifi size={16} /><span>Mobile-first interface · Local history stays in this browser profile.</span><CircleHelp size={16} /></div>
-          <footer>MAWA · Multi-purpose AI With Attitude <span>Development build · v0.9.0</span></footer>
+          <footer>MAWA · Multi-purpose AI With Attitude <span>Development build · v1.0.0</span></footer>
         </div>
       </section>
     </main>
