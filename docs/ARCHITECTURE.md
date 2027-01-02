@@ -224,3 +224,15 @@ The Projects workspace adds explicit project records stored in a new IndexedDB o
 - Delete-all local data includes project entries.
 - Entries are user-authored; MAWA does not infer decisions, claim approval, or generate milestone status automatically.
 - All records remain in browser-local IndexedDB. No cloud sync, collaboration, audit-grade immutable history, or automatic reminders are implemented.
+
+
+## 18. Knowledge Graph foundation (v1.6)
+
+The Projects workspace adds an explicit, browser-local relationship layer between projects:
+
+- IndexedDB migrates from version 4 to version 5 by adding a `projectLinks` object store; existing conversations, memories, documents, projects and project entries are retained.
+- A user can link the active project to another project with a relationship label and optional explanation. Incoming and outgoing links are shown from either project.
+- Links are user-authored only. MAWA does not infer relationships, claim semantic graph reasoning, or automatically add context from linked projects.
+- Removing a project removes links that reference it, while preserving the content of the other local resources. Delete-all clears relationship records too.
+- The first graph layer is project-to-project only. Resource-level links, visual graph layout, semantic retrieval, cloud sync and collaboration remain future work.
+- All relationship data stays in the current browser profile.
