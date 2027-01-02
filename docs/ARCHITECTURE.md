@@ -192,3 +192,10 @@ Project records can now organize browser-local resources:
 - Project and resource data remain in the current browser's IndexedDB. No account sync, multi-device collaboration, semantic retrieval or server-side project storage is implemented.
 
 Imported documents, saved notes and conversation messages are untrusted content. The preview labels its sources but does not independently verify their claims. Users should inspect the preview before choosing to share it.
+
+
+## 15. Project Context Intelligence and Budgeting (v1.3 foundation)
+
+Project context assembly now provides a user-selectable character budget (2,000, 4,000, 8,000 or 12,000 characters). Candidate resources are ranked by local keyword overlap and recency, exact normalized duplicate content is omitted, and the available space is shared across relevant sources rather than allowing the first large source to consume the entire preview.
+
+The builder enforces a bounded output size and labels each source with its type and local keyword score. Retrieval remains transparent keyword matching, not semantic/vector search or model-generated summarization. Users must build and inspect the preview themselves; it is not automatically attached to chat requests or sent to a model. Data remains in browser IndexedDB on the current device.
