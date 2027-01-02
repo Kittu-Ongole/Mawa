@@ -19,7 +19,7 @@ export type LocalProject = {
   createdAt: number;
   updatedAt: number;
 };
-export type LocalProjectEntry = { id: string; projectId: string; kind: "decision" | "milestone"; title: string; detail: string; status: "open" | "completed"; createdAt: number; updatedAt: number };
+export type LocalProjectEntry = { id: string; projectId: string | null; kind: "decision" | "milestone"; title: string; detail: string; status: "open" | "completed"; createdAt: number; updatedAt: number };
 export type LocalDocument = {
   id: string;
   name: string;
