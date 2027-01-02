@@ -4,11 +4,13 @@ export type LocalConversation = {
   title: string;
   messages: LocalMessage[];
   updatedAt: number;
+  projectId?: string | null;
 };
 export type LocalMemory = {
   id: string;
   content: string;
   createdAt: number;
+  projectId?: string | null;
 };
 export type LocalProject = {
   id: string;
@@ -24,6 +26,7 @@ export type LocalDocument = {
   size: number;
   content: string;
   importedAt: number;
+  projectId?: string | null;
 };
 
 const DB_NAME = "mawa-local-memory";
@@ -186,6 +189,24 @@ export const localMemory = {
 
   deleteProject(id: string): Promise<undefined> {
     return withStore("projects", "readwrite", (store) => store.delete(id));
+  },
+
+  assignResource(storeName: "conversations" | "memories" | "documents", id: string, projectId: string | null): Promise<void> {
+    return openDatabase().then((db) => new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction(storeName, "readwrite");
+      const store = transaction.objectStore(storeName);
+      const request = store.get(id);
+      request.onsuccess = () => {
+        if (!request.result) { transaction.abort(); reject(new Error("The selected item no longer exists.")); return; }
+        const item = request.result as Record<string, unknown>;
+        item.projectId = projectId;
+        if (storeName === "conversations") item.updatedAt = Date.now();
+        store.put(item);
+      };
+      transaction.oncomplete = () => { db.close(); resolve(); };
+      transaction.onerror = () => { db.close(); reject(transaction.error ?? new Error("Could not assign item to project.")); };
+      transaction.onabort = () => { db.close(); };
+    }));
   },
 
   listDocuments(): Promise<LocalDocument[]> {
