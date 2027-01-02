@@ -199,3 +199,15 @@ Imported documents, saved notes and conversation messages are untrusted content.
 Project context assembly now provides a user-selectable character budget (2,000, 4,000, 8,000 or 12,000 characters). Candidate resources are ranked by local keyword overlap and recency, exact normalized duplicate content is omitted, and the available space is shared across relevant sources rather than allowing the first large source to consume the entire preview.
 
 The builder enforces a bounded output size and labels each source with its type and local keyword score. Retrieval remains transparent keyword matching, not semantic/vector search or model-generated summarization. Users must build and inspect the preview themselves; it is not automatically attached to chat requests or sent to a model. Data remains in browser IndexedDB on the current device.
+
+
+## 16. Project Timeline and Conversation Intelligence (v1.4 foundation)
+
+The Projects workspace now derives a searchable activity timeline from existing browser-local records:
+
+- Timeline events include project-assigned conversations, saved memories and imported documents, ordered newest first.
+- Conversation entries show short excerpts from the latest saved user and assistant messages. These are extractive previews, not AI-generated summaries.
+- Users can search event titles, types and preview text, and the interface displays up to 50 matching events at a time.
+- Events link back to their source identity internally; the timeline does not duplicate or mutate source records.
+- No automatic decision extraction, milestone inference, semantic search, cross-device sync or server-side timeline storage is claimed in this milestone.
+- All timeline data is assembled in the browser from the existing IndexedDB records. Existing conversation, memory, document and project data formats are unchanged.
