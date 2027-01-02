@@ -279,14 +279,14 @@ export default function App() {
   }
 
   async function clearLocalData() {
-    if (!window.confirm("Delete all MAWA conversations and saved memories stored on this device? This cannot be undone.")) return;
+    if (!window.confirm("Delete all MAWA conversations, memories, documents and projects stored on this device? This cannot be undone.")) return;
     try {
       await localMemory.clearAll();
       setActiveId(null);
       setMessages([]);
       setSelectedMemoryIds([]);
       setContextPreview("");
-      setNotice("All local conversations and memories were deleted.");
+      setNotice("All local conversations, memories, documents and projects were deleted.");
       await refreshLocalData();
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not clear local data.");
