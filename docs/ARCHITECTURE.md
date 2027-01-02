@@ -177,3 +177,18 @@ The first Project Workspace milestone adds a browser-local project collection in
 - Project-to-chat/document/memory assignment, project-scoped retrieval and cross-device sync are not implemented yet.
 
 Agent plans now include explicit step dependencies, priority, rough effort labels and verification criteria. Effort labels are estimates, not time guarantees. The planner remains deterministic and planning-only: it does not execute tools, persist plans, or perform actions. Existing approval checkpoints remain informational and do not grant execution permission.
+
+
+
+## 14. Project Intelligence and Unified Context (v1.1 foundation)
+
+Project records can now organize browser-local resources:
+
+- Conversations, saved memories and imported documents support an optional `projectId`. Existing records without the field remain valid and are treated as unassigned.
+- The UI allows assigning each conversation, memory or document to a project, and displays per-project resource counts.
+- A project context preview combines its description, selected project memories, document excerpts and recent messages from up to five project conversations. The preview is capped at 12,000 characters.
+- The preview is assembled in the browser only. It is not automatically sent to the backend or attached to a chat request.
+- Removing a project transactionally unassigns its resources; it does not delete their content.
+- Project and resource data remain in the current browser's IndexedDB. No account sync, multi-device collaboration, semantic retrieval or server-side project storage is implemented.
+
+Imported documents, saved notes and conversation messages are untrusted content. The preview labels its sources but does not independently verify their claims. Users should inspect the preview before choosing to share it.
