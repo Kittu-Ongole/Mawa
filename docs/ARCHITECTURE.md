@@ -163,3 +163,17 @@ The Knowledge Library adds local ingestion for user-selected TXT and Markdown fi
 - PDF, DOCX, OCR, semantic/vector search, automatic retrieval, cloud sync, and server-side document processing are not implemented in this milestone.
 
 The import UI treats document contents as untrusted user-provided data. Source labels identify the imported filename and timestamp; they do not independently validate the document's claims. The current store is browser-local and is not encrypted cloud storage.
+
+
+
+## 13. Project Workspace and Planner Upgrade (v1.0 foundation)
+
+The first Project Workspace milestone adds a browser-local project collection in IndexedDB:
+
+- Projects have a name, optional description, and created/updated timestamps.
+- The database migrates from version 2 to version 3 by adding a `projects` object store. Existing conversations, memories and documents are retained.
+- Users can create and remove project records from the mobile-responsive Projects view.
+- Removing a project does not delete conversations, memories or documents.
+- Project-to-chat/document/memory assignment, project-scoped retrieval and cross-device sync are not implemented yet.
+
+Agent plans now include explicit step dependencies, priority, rough effort labels and verification criteria. Effort labels are estimates, not time guarantees. The planner remains deterministic and planning-only: it does not execute tools, persist plans, or perform actions. Existing approval checkpoints remain informational and do not grant execution permission.
