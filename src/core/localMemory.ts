@@ -10,6 +10,13 @@ export type LocalMemory = {
   content: string;
   createdAt: number;
 };
+export type LocalProject = {
+  id: string;
+  name: string;
+  description: string;
+  createdAt: number;
+  updatedAt: number;
+};
 export type LocalDocument = {
   id: string;
   name: string;
@@ -20,7 +27,7 @@ export type LocalDocument = {
 };
 
 const DB_NAME = "mawa-local-memory";
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
 function makeId(): string {
   return typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -45,6 +52,9 @@ function openDatabase(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains("documents")) {
         db.createObjectStore("documents", { keyPath: "id" });
       }
+      if (!db.objectStoreNames.contains("projects")) {
+        db.createObjectStore("projects", { keyPath: "id" });
+      }
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error ?? new Error("Could not open local storage."));
@@ -59,7 +69,7 @@ async function requestResult<T>(request: IDBRequest<T>): Promise<T> {
 }
 
 async function withStore<T>(
-  storeName: "conversations" | "memories" | "documents",
+  storeName: "conversations" | "memories" | "documents" | "projects",
   mode: IDBTransactionMode,
   operation: (store: IDBObjectStore) => IDBRequest<T>,
 ): Promise<T> {
@@ -163,6 +173,21 @@ export const localMemory = {
     return withStore("memories", "readwrite", (store) => store.delete(id));
   },
 
+  listProjects(): Promise<LocalProject[]> {
+    return withStore("projects", "readonly", (store) => store.getAll())
+      .then((items) => items.sort((a, b) => b.updatedAt - a.updatedAt));
+  },
+
+  addProject(name: string, description: string): Promise<IDBValidKey> {
+    const now = Date.now();
+    const project: LocalProject = { id: makeId(), name: name.trim(), description: description.trim(), createdAt: now, updatedAt: now };
+    return withStore("projects", "readwrite", (store) => store.add(project));
+  },
+
+  deleteProject(id: string): Promise<undefined> {
+    return withStore("projects", "readwrite", (store) => store.delete(id));
+  },
+
   listDocuments(): Promise<LocalDocument[]> {
     return withStore("documents", "readonly", (store) => store.getAll())
       .then((items) => items.sort((a, b) => b.importedAt - a.importedAt));
@@ -182,6 +207,7 @@ export const localMemory = {
       withStore("conversations", "readwrite", (store) => store.clear()),
       withStore("memories", "readwrite", (store) => store.clear()),
       withStore("documents", "readwrite", (store) => store.clear()),
+      withStore("projects", "readwrite", (store) => store.clear()),
     ]).then(() => undefined);
   },
 };
