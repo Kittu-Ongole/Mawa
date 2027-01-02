@@ -180,6 +180,7 @@ export const localMemory = {
       title: messages.find((message) => message.role === "user")?.content.slice(0, 56) || "New conversation",
       messages,
       updatedAt: Date.now(),
+      projectId,
     };
   },
 
