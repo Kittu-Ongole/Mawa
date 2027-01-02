@@ -98,12 +98,13 @@ function relevanceScore(value: string, terms: string[]): number {
   return terms.reduce((score, term) => score + (normalized.includes(term) ? 1 : 0), 0);
 }
 
-export function buildProjectContext(project: LocalProject, memories: LocalMemory[], documents: LocalDocument[], conversations: LocalConversation[], query = "", maxCharacters = 12_000): string {
+export function buildProjectContext(project: LocalProject, memories: LocalMemory[], documents: LocalDocument[], conversations: LocalConversation[], query = "", maxCharacters = 12_000, entries: LocalProjectEntry[] = []): string {
   const budget = Math.max(500, Math.min(24_000, Math.floor(maxCharacters)));
   const terms = contextTerms(query);
   const candidates: { label: string; content: string; score: number; updatedAt: number }[] = [];
   for (const item of memories.filter((entry) => entry.projectId === project.id)) candidates.push({ label: `Memory · ${item.id}`, content: item.content.trim(), score: relevanceScore(item.content, terms), updatedAt: item.createdAt });
   for (const item of documents.filter((entry) => entry.projectId === project.id)) candidates.push({ label: `Document · ${item.name} · ${item.id}`, content: item.content.trim(), score: relevanceScore(`${item.name} ${item.content}`, terms), updatedAt: item.importedAt });
+  for (const item of entries.filter((entry) => entry.projectId === project.id)) candidates.push({ label: `${item.kind === "decision" ? "Decision" : "Milestone"} · ${item.title} · ${item.id}`, content: `${item.status} · ${item.detail}`, score: relevanceScore(`${item.title} ${item.detail}`, terms), updatedAt: item.updatedAt });
   for (const item of conversations.filter((entry) => entry.projectId === project.id)) {
     const content = item.messages.slice(-6).map((message) => `${message.role}: ${message.content}`).join("\n");
     candidates.push({ label: `Conversation · ${item.title} · ${item.id}`, content, score: relevanceScore(`${item.title} ${content}`, terms), updatedAt: item.updatedAt });
