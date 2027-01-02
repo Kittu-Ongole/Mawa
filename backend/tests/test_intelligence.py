@@ -24,6 +24,8 @@ def test_intelligence_status_is_honest_without_provider(monkeypatch) -> None:
     assert "Nothing is auto-sent" in projects["detail"]
     assert "2,000–12,000 character budgets" in projects["detail"]
     assert "source-balanced excerpts" in projects["detail"]
+    assert "searchable timeline" in projects["detail"]
+    assert "not AI summaries" in projects["detail"]
     documents = next(item for item in data["capabilities"] if item["id"] == "document_knowledge")
     assert documents["status"] == "client_local_manual"
 
